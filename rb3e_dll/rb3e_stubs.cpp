@@ -14,11 +14,11 @@
 
 #include "generated/rb3enhanced/rb3dx_funcs.h"
 
-#include <windows.h>
-
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
 #include <rex/ppc/recompiled_code.h>
+
+#include "src/host_symbols.h"
 
 namespace {
 
@@ -32,8 +32,8 @@ u32 GetJumpTarget(u32 code, u32 address) {
 }
 
 ::PPCFunc* FindOriginal(u32 address) {
-  static const auto find = reinterpret_cast<FindOriginalFn>(
-      reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(nullptr), "rb3e_FindOriginal")));
+  static const auto find =
+      reinterpret_cast<FindOriginalFn>(rb3dx::FindProgramSymbol("rb3e_FindOriginal"));
   return find ? find(address) : nullptr;
 }
 

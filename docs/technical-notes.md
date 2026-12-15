@@ -37,7 +37,7 @@ The SDK's `XNetRandom` always returns the same bytes, which gave every player th
 
 The SDK draws with Vulkan on Linux. Its package was built with libstdc++ 13, and configure stops when the compiler uses another release and GCC 13 is not installed.
 
-RB3Enhanced does not build on Linux yet: `rb3e_dll/rb3e_stubs.cpp` uses Windows functions to find `rb3e_FindOriginal` in the executable.
+The recompiled RB3Enhanced.dll finds `rb3e_FindOriginal` in the executable by name, which a linker option in `CMakeLists.txt` exports. Don't turn on `ENABLE_EXPORTS` instead: the game's functions would then replace the DLL's functions of the same name.
 
 ## RB3Enhanced
 

@@ -98,7 +98,7 @@ Put CON and LIVE files in `dlc/` and start the game again. See [dlc/README.md](d
 
 ## RB3Enhanced
 
-[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional, and works on Windows only for now. On Linux, build without `RB3Enhanced.dll` in `game_files/`. To use it, install it like normal into `game_files/`, then repeat the build step. See [game_files/README.md](game_files/README.md#rb3enhanced-optional) for the files.
+[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. To use it, install it like normal into `game_files/`, then repeat the build step. See [game_files/README.md](game_files/README.md#rb3enhanced-optional) for the files.
 
 Not connected: the mod's sign-in patches for online play. Keep `EnableGoCentral`, `EnableLiveless`, `EnableNATPMP` and `EnableUPnP` off in `rb3.ini`.
 

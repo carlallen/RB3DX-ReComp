@@ -59,3 +59,9 @@ endif ()
 
 rexglue_setup_target(rb3dx)
 target_link_libraries(rb3dx PRIVATE rb3dx_common)
+
+if (UNIX AND NOT APPLE)
+  # The recompiled RB3Enhanced.dll finds this function by name. Export only this one: with
+  # ENABLE_EXPORTS the game's functions would replace the DLL's functions of the same name.
+  target_link_options(rb3dx PRIVATE -Wl,--export-dynamic-symbol=rb3e_FindOriginal)
+endif ()
