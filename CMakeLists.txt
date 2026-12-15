@@ -39,6 +39,7 @@ set(RB3DX_HOST_SOURCES
     src/xam_users.cpp
     src/controller_types.cpp
     src/controller_setup.cpp
+    src/game_dialog.cpp
     src/xnet_random.cpp
     src/drop_out.cpp
     src/exit_button.cpp)

@@ -1,6 +1,7 @@
 // rb3dx - ReXGlue Recompiled Project
 //
-// The controller overlay. It shows two kinds of window:
+// The controller overlay. It shows two kinds of window, drawn like the game's own dialogs
+// (src/game_dialog.h):
 //
 // - The type picker: when a controller first presses A, a window asks what kind of controller it
 //   is, with the types of the launcher branch (src/controller_types.h). The player picks with up
@@ -50,6 +51,7 @@
 #include <rex/ui/ui_system.h>
 
 #include "controller_types.h"
+#include "game_dialog.h"
 #include "profiles.h"
 
 namespace rb3dx {
@@ -364,77 +366,54 @@ class ControllerSetup {
   }
 
   void DrawSignIn(ImGuiIO& io, u32 user) {
+    using Tone = GameDialog::Tone;
     const u32 pad = SlotPad(user).value_or(user);
-    PlaceCentered(io);
-    constexpr ImGuiWindowFlags kFlags =
-        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav;
-    const std::string title = std::format("Player {} sign in###rb3dx_sign_in", pad + 1);
-    if (ImGui::Begin(title.c_str(), nullptr, kFlags)) {
-      ImGui::TextWrapped("Which profile is this?");
-      ImGui::Spacing();
-      const auto& list = profiles_.List();
-      for (size_t position = 0; position <= list.size(); ++position) {
-        ImGui::PushID(static_cast<int>(position));
-        const char* name = position ? list[position - 1].name.c_str() : "Not signed in";
-        const auto taken = TakenBy(position);
-        ImGui::BeginDisabled(taken.has_value());
-        if (ImGui::Selectable(name, choice_ == position)) {
-          choice_ = position;
-          FinishSignIn(true);
-        }
-        ImGui::EndDisabled();
-        if (taken) {
-          ImGui::Indent();
-          ImGui::TextDisabled("(player %u)", *taken + 1);
-          ImGui::Unindent();
-        }
-        ImGui::PopID();
-        if (sign_in_ != SignInStage::kOpen) {
-          break;  // A click closed the window.
-        }
-      }
-      if (sign_in_ == SignInStage::kOpen) {
-        ImGui::Spacing();
-        ImGui::Separator();
-        DrawNewProfile();
-        ImGui::Separator();
-        ImGui::TextWrapped("Up/down or strum to choose, A (green) to confirm, B (red) to cancel.");
+    const auto& list = profiles_.List();
+
+    // A long list shows the part around the highlighted choice.
+    constexpr size_t kMaxRows = 8;
+    const size_t count = list.size() + 1;
+    const size_t rows = std::min(count, kMaxRows);
+    const size_t first = std::min(choice_ - std::min(choice_, rows / 2), count - rows);
+
+    constexpr float kSmall = 18.0f;
+    const float content = 22.0f + 4.0f + 27.0f + 16.0f + rows * GameDialog::kChoiceHeight + 14.0f +
+                          GameDialog::kInputHeight + 6.0f + kSmall;
+    const float height = std::max(403.0f, content + 56.0f);
+    GameDialog dialog(io, "###rb3dx_sign_in", height);
+    dialog.Space((height - content) * 0.5f);
+    dialog.Text(std::format("Player {}", pad + 1), 22.0f, Tone::kDim);
+    dialog.Space(4.0f);
+    dialog.Text("Which profile is this?", 27.0f);
+    dialog.Space(16.0f);
+    for (size_t position = first; position < first + rows; ++position) {
+      const std::string name = position ? list[position - 1].name : Capitals("Not signed in");
+      const auto taken = TakenBy(position);
+      const std::string note = taken ? std::format("player {}", *taken + 1) : std::string();
+      if (dialog.Choice(name, choice_ == position, !taken, note)) {
+        choice_ = position;
+        FinishSignIn(true);
+        return;
       }
     }
-    ImGui::End();
+    dialog.Space(14.0f);
+    if (dialog.Input("New profile name", new_name_, sizeof(new_name_), "ADD")) {
+      AddProfile();
+    }
+    dialog.Space(6.0f);
+    dialog.Text(message_.empty() ? " " : message_, kSmall, Tone::kWarning);
   }
 
-  void DrawNewProfile() {
-    ImGui::SetNextItemWidth(-90.0f);
-    const bool enter = ImGui::InputTextWithHint("##new", "New profile name", new_name_,
-                                                sizeof(new_name_),
-                                                ImGuiInputTextFlags_EnterReturnsTrue);
-    ImGui::SameLine();
-    if (ImGui::Button("Add", ImVec2(-1.0f, 0.0f)) || enter) {
-      const std::string error = profiles_.CheckName(new_name_);
-      if (error.empty()) {
-        if (const auto index = profiles_.Create(new_name_)) {
-          choice_ = *index + 1;  // Highlight the new profile.
-        }
-        new_name_[0] = '\0';
-        message_.clear();
-      } else {
-        message_ = error;
-      }
-    }
+  // Adds the profile typed into the sign-in window and highlights it.
+  void AddProfile() {
+    message_ = profiles_.CheckName(new_name_);
     if (!message_.empty()) {
-      ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "%s", message_.c_str());
+      return;
     }
-  }
-
-  // Puts the next window in the middle of the screen. The type picker and the sign-in window
-  // both show there.
-  static void PlaceCentered(ImGuiIO& io) {
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(std::min(360.0f, io.DisplaySize.x - 24.0f), 0.0f),
-                             ImGuiCond_Always);
+    if (const auto index = profiles_.Create(new_name_)) {
+      choice_ = *index + 1;
+    }
+    new_name_[0] = '\0';
   }
 
   // --- The type picker. Every function here runs with mutex_ held. ---
@@ -507,42 +486,27 @@ class ControllerSetup {
   }
 
   void DrawPicker(ImGuiIO& io, u32 user) {
-    PlaceCentered(io);
-    // NoNav, so the d-pad moves only this picker's highlight.
-    constexpr ImGuiWindowFlags kFlags =
-        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav |
-        ImGuiWindowFlags_NoFocusOnAppearing;
-    const std::string title = std::format("Player {}###controller_setup_{}",
-                                          SlotPad(user).value_or(user) + 1, user);
-    if (ImGui::Begin(title.c_str(), nullptr, kFlags)) {
-      ImGui::TextWrapped("What kind of controller is this?");
-      ImGui::Spacing();
-      Slot& slot = slots_[user];
-      const size_t count = ControllerTypes().size();
-      for (size_t i = 0; i < count; ++i) {
-        ImGui::PushID(static_cast<int>(i));
-        const std::string blocked = Blocked(user, i);
-        const std::string label = Label(user, i);
-        ImGui::BeginDisabled(!blocked.empty());
-        if (ImGui::Selectable(label.c_str(), slot.highlighted == i) &&
-            slot.stage == Stage::kPicking) {
-          slot.highlighted = i;
-          Pick(user, i);
-        }
-        ImGui::EndDisabled();
-        if (!blocked.empty()) {
-          ImGui::Indent();
-          ImGui::TextDisabled("(%s)", blocked.c_str());
-          ImGui::Unindent();
-        }
-        ImGui::PopID();
+    Slot& slot = slots_[user];
+    const std::string id = std::format("###controller_setup_{}", user);
+    const size_t count = ControllerTypes().size();
+    const float content = 22.0f + 4.0f + 27.0f + 20.0f + count * GameDialog::kChoiceHeight;
+    const float height = std::max(403.0f, content + 56.0f);
+    GameDialog dialog(io, id.c_str(), height);
+    dialog.Space((height - content) * 0.5f);
+    dialog.Text(std::format("Player {}", SlotPad(user).value_or(user) + 1), 22.0f,
+                GameDialog::Tone::kDim);
+    dialog.Space(4.0f);
+    dialog.Text("What kind of controller is this?", 27.0f);
+    dialog.Space(20.0f);
+    for (size_t i = 0; i < count; ++i) {
+      const std::string blocked = Blocked(user, i);
+      if (dialog.Choice(Capitals(Label(user, i)), slot.highlighted == i, blocked.empty(),
+                        blocked) &&
+          slot.stage == Stage::kPicking) {
+        slot.highlighted = i;
+        Pick(user, i);
       }
-      ImGui::Spacing();
-      ImGui::Separator();
-      ImGui::TextWrapped("Up/down or strum to choose, A (green) to confirm, B (red) to cancel.");
     }
-    ImGui::End();
   }
 
   IInputSystem& input_;
@@ -589,6 +553,7 @@ void StartControllerSetup(rex::kernel::TitleRuntime& title) {
   }
   std::filesystem::path profiles_file = REX_PATHS().user_root.Get() / "profiles.txt";
   ui->PostTask([ui, input, profiles_file] {
+    LoadGameDialogFont(ui->GetFonts());
     ui->AddDialog(std::make_unique<ControllerSetupOverlay>(*input, profiles_file));
   });
   REXLOG_INFO("controllers: press A on a controller to set it up");
