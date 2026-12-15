@@ -1,0 +1,42 @@
+# Technical notes
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `assets/` | Our own art, such as the icon |
+| `cmake/` | Build helpers, including the SDK download script |
+| `config/` | Codegen settings, split by purpose, and the parts of the manifest, which CMake writes to `rb3dx_manifest.toml` |
+| `dlc/` | Song packs: CON and LIVE files, loaded at each start (not committed, see [dlc/README.md](../dlc/README.md)) |
+| `docs/` | Notes on the executable and on fixes |
+| `game_files/` | Your game files (not committed) |
+| `generated/` | Recompiled C++ (build output, never edit) |
+| `rb3e_dll/` | Hooks built into the recompiled RB3Enhanced.dll |
+| `rexglue/` | The SDK (not committed) |
+| `settings/` | Runtime settings |
+| `src/` | Our code: the app, hooks and game fixes |
+| `tools/` | Helper scripts |
+
+## Launch options
+
+`run_game.bat` starts the game with `--gpu.xenos.readback_resolve=full`. Without it, the band members' textures are black or multicoloured, because the game reads back textures it draws on the GPU. `fast` fixes the band members too, but it copies a frame late, and solid blue frames then flash between the shots of the song intro.
+
+It also passes `--title.game_writable=true`, because Deluxe saves its settings as `dx_*.dta` files in the game folder. Without it, the SDK opens `game_files` read-only and Deluxe reports that it could not save its settings.
+
+`--runtime.writable_code_segments=true` is for RB3Enhanced, which patches the game's code in memory.
+
+## Game fixes
+
+A startup freeze in the SDK is worked around in `src/rb3dx_hooks.cpp`: when the game resets its GPU command ring, the SDK keeps the old write pointer and can replay the old commands. Before the workaround, 9 of 14 launches froze within about 15 seconds, with `ExecutePacketType0 overflow` errors in the log. With it, 14 of 14 test launches kept drawing frames for 25 seconds.
+
+Codegen reports `bcl at 0x82272E90` and `0x82516324 from 0x8275D6E0`. Both are expected, and `src/rb3dx_hooks.cpp` replaces those functions.
+
+The SDK's `XNetRandom` always returns the same bytes, which gave every player the same ID. `src/xnet_random.cpp` returns real random bytes.
+
+## RB3Enhanced
+
+`src/rb3e.h` explains how the mod's patches reach the recompiled game. `cmake/write-manifest.cmake` adds the mod to the build when `game_files/RB3Enhanced.dll` exists.
+
+The hooks fit one build of the mod. `tools/rb3e_gen.pl` writes them, and the comment at its top explains how to run it for another build.
+
+The mod's sign-in patches are not connected, because `src/xam_users.cpp` answers those questions for the profiles here.

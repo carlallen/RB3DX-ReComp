@@ -1,63 +1,109 @@
-# RB3DX-Recomp
+<div align="center">
 
-Static recompilation of Rock Band 3 Deluxe (Xbox 360, title ID 45410914) with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.15.0.
+# RB3DX Recomp
 
-**Status: songs play.** 14 of 14 test launches kept drawing frames for 25 seconds, and the band members draw correctly in a song. Song packs in `dlc/` load and their songs appear in the song list (tested with two packs of about 2.5 and 3.3 GB).
+**Rock Band 3 Deluxe (Xbox 360) running natively on Windows PC**
 
-`run_game.bat` starts the game with `--gpu.xenos.readback_resolve=full`. Without it, the band members' textures are black or multicoloured, because the game reads back textures it draws on the GPU. `fast` fixes the band members too, but it copies a frame late, and solid blue frames then flash between the shots of the song intro.
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)](#what-you-need)
+[![Title ID](https://img.shields.io/badge/Title%20ID-45410914-107C10)](#what-you-need)
+[![ReXGlue SDK](https://img.shields.io/badge/ReXGlue%20SDK-v0.15.0-8A2BE2)](https://github.com/rexglue/rexglue-sdk)
+[![Status](https://img.shields.io/badge/status-songs%20play-2ea44f)](#what-works)
 
-It also passes `--title.game_writable=true`, because Deluxe saves its settings as `dx_*.dta` files in the game folder. Without it, the SDK opens `game_files` read-only and Deluxe reports that it could not save its settings.
+</div>
 
-A startup freeze in the SDK is worked around in `src/rb3dx_hooks.cpp`: when the game resets its GPU command ring, the SDK keeps the old write pointer and can replay the old commands. Before the workaround, 9 of 14 launches froze within about 15 seconds, with `ExecutePacketType0 overflow` errors in the log.
+---
 
-No game files are included. You need your own copy of the game.
+## What is this?
 
-## Layout
+The Xbox 360 version of Rock Band 3 Deluxe, converted into a normal Windows program. It is not an emulator: the game's code is translated to C++ with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) ("static recompilation").
 
-| Path | Contents |
-|---|---|
-| `assets/` | Our own art, such as the icon |
-| `cmake/` | Build helpers, including the SDK download script |
-| `config/` | Codegen settings, split by purpose, and the parts of the manifest, which CMake writes to `rb3dx_manifest.toml` |
-| `dlc/` | Song packs: CON and LIVE files, loaded at each start (not committed, see [dlc/README.md](dlc/README.md)) |
-| `docs/` | Notes on the executable and on fixes |
-| `game_files/` | Your game files (not committed) |
-| `generated/` | Recompiled C++ (build output, never edit) |
-| `rb3e_dll/` | Hooks built into the recompiled RB3Enhanced.dll |
-| `rexglue/` | The SDK (not committed) |
-| `settings/` | Runtime settings |
-| `src/` | Our code: the app, hooks and game fixes |
-| `tools/` | Helper scripts |
+> [!IMPORTANT]
+> **No game files are included.** You need your own copy of the game.
+
+## What you need
+
+- A 64-bit Windows PC
+- Your own copy of Rock Band 3 for Xbox 360, with Rock Band 3 Deluxe applied
+- [Visual Studio 2026](https://visualstudio.microsoft.com/) with the **Desktop development with C++** workload
+- Clang 22 or newer
+- [Git](https://git-scm.com/)
 
 ## Setup
 
-Needs Visual Studio 2026 with the C++ workload and Clang 22 or newer. Run these from an x64 Developer PowerShell in the project root.
+Run the commands in an **x64 Developer PowerShell**.
 
-1. Fetch the SDK:
+1. **Download the project:**
+
+   ```powershell
+   git clone https://github.com/carlallen/RB3DX-ReComp.git
+   cd RB3DX-ReComp
+   ```
+
+2. **Download the SDK:**
 
    ```powershell
    cmake -P cmake/fetch-rexglue-sdk.cmake
    ```
 
-2. Put the game files in `game_files/` (see [game_files/README.md](game_files/README.md)).
+3. **Add your game files** to `game_files/`. See [game_files/README.md](game_files/README.md).
 
-3. Build. This also recompiles `default.xex` into `generated/`:
+4. **Build:**
 
    ```powershell
    cmake --preset win-amd64 -DCMAKE_PREFIX_PATH="$PWD\rexglue\win-amd64"
    cmake --build --preset win-amd64-release
    ```
 
-   Codegen reports `bcl at 0x82272E90` and `0x82516324 from 0x8275D6E0`. Both are expected, and `src/rb3dx_hooks.cpp` replaces those functions.
+5. **Play:** double-click `run_game.bat`. Don't start the executable directly, it needs the settings in that file.
 
-4. Start the game with `run_game.bat`.
+## Controllers and profiles
+
+- Press **A** on a controller to join, then pick its type: gamepad, Rock Band guitar, Guitar Hero guitar, drums or keys. Up to four players can join.
+- Use the game's sign-in button to pick or add a profile. Each profile has its own saves.
+- **Drop out** in the game's menu signs you out and disconnects your controller. Press **A** to join again.
 
 ## DLC
 
-To add songs, put CON and LIVE files in `dlc/` and start the game again (see [dlc/README.md](dlc/README.md)).
+Put CON and LIVE files in `dlc/` and start the game again. See [dlc/README.md](dlc/README.md).
 
 ## RB3Enhanced
 
-[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. To use it, install it like normal into `game_files/`, then run both commands of the build step again. [game_files/README.md](game_files/README.md) lists its files.
+[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. To use it, install it like normal into `game_files/`, then repeat the build step. See [game_files/README.md](game_files/README.md#rb3enhanced-optional) for the files.
 
-Not connected: the mod's sign-in patches for online play, because `src/xam_users.cpp` answers those questions for the profiles here. Online play is untested. Keep `EnableGoCentral`, `EnableLiveless`, `EnableNATPMP` and `EnableUPnP` off in `rb3.ini`.
+Not connected: the mod's sign-in patches for online play. Keep `EnableGoCentral`, `EnableLiveless`, `EnableNATPMP` and `EnableUPnP` off in `rb3.ini`.
+
+## What works
+
+| | |
+| :-- | :-- |
+| ✅ | Menus and playing songs |
+| ✅ | Song packs from `dlc/` |
+| ✅ | Saving Deluxe settings |
+| ⚠️ | Online play is untested |
+
+## If something goes wrong
+
+| Problem | What to do |
+| :-- | :-- |
+| Band members are black or multicoloured | Start the game with `run_game.bat` |
+| Deluxe can't save its settings | Start the game with `run_game.bat` |
+| The build reports `bcl at 0x82272E90` and `0x82516324 from 0x8275D6E0` | Both are expected, ignore them |
+| The build fails after you remove `RB3Enhanced.dll` | Run both commands of the build step, not only the second |
+
+Logs are in `out/build/win-amd64/Release/logs/`.
+
+## For developers
+
+See [docs/technical-notes.md](docs/technical-notes.md) for the project layout, launch options and game fixes.
+
+## Credits
+
+- [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk): recompiler and runtime
+- [RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced): the optional mod
+- [Rock Band 3 Deluxe](https://rb3dx.milohax.org): the version of the game this project runs
+- [Santroller](https://github.com/sanjay900/Santroller): reference for the instrument types
+- Harmonix: the original game
+
+## Legal
+
+This is an unofficial fan project, not affiliated with or endorsed by Harmonix, Microsoft or the makers of the mods above. It contains no game files. You need your own legally obtained copy.
