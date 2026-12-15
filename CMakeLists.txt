@@ -16,7 +16,13 @@ endif ()
 rexglue_project(rb3dx OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(RB3DX_HOST_SOURCES src/rb3dx_hooks.cpp src/dlc_folder.cpp)
+set(RB3DX_HOST_SOURCES
+    src/rb3dx_hooks.cpp
+    src/dlc_folder.cpp
+    src/profiles.cpp
+    src/xam_users.cpp
+    src/controller_types.cpp
+    src/controller_setup.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(rb3dx_common OBJECT ${RB3DX_HOST_SOURCES})

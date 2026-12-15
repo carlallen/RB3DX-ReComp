@@ -2,6 +2,7 @@
 
 #include <rex/app/title_app.h>
 
+#include "controller_setup.h"
 #include "dlc_folder.h"
 #include "generated/default/rb3dx_init.h"
 
@@ -14,6 +15,8 @@ class Rb3dxApp : public rex::app::TitleApp {
     // Song packs dropped into dlc\ in the project folder. The path is relative to the working
     // directory, like title.game_root, and run_game.bat starts the game in the project folder.
     rb3dx::SyncDlcFolder(title, "dlc");
+    // Controllers stay hidden from the game until their player picks what kind they are.
+    rb3dx::StartControllerSetup();
     return TitleApp::OnTitleLaunch(title);
   }
 };

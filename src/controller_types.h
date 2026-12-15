@@ -1,0 +1,68 @@
+// rb3dx - ReXGlue Recompiled Project
+//
+// What kind of device the game sees on each controller slot, and whether it sees the slot at all.
+//
+// The game tells instruments apart by the capabilities XamInputGetCapabilities reports: the
+// device subtype, and for drums the flags and the button mask. The SDK takes the capabilities from
+// the input driver, and the SDL driver guesses the subtype from the controller's name, so an
+// instrument can show up as a plain controller. The player picks a type for each controller when
+// it first presses A (src/controller_setup.cpp), and src/xam_users.cpp writes it into the
+// capabilities the game reads. Until then the game does not see the controller.
+//
+// The values follow Santroller (github.com/sanjay900/Santroller), firmware that makes a
+// controller act as each of these instruments: include/protocols/xinput.hpp for the subtypes and
+// XInputGamepadDevice::input_capabilities in src/emulation/usb/xinput_device.cpp for the rest.
+// Taken from the launcher branch.
+
+#pragma once
+
+#include <optional>
+#include <span>
+
+#include <rex/types.h>
+
+#include "profiles.h"
+
+namespace rex::hid {
+class IInputSystem;
+}
+
+namespace rb3dx {
+
+/** XINPUT_DEVSUBTYPE values the setup rules need. */
+inline constexpr u8 kSubtypeGamepad = 0x01;
+inline constexpr u8 kSubtypeDrums = 0x08;
+
+/** A type the player can pick. Fields left empty keep what the input driver reports. */
+struct ControllerType {
+  const char* name;
+  u8 subtype;
+  std::optional<u16> flags = {};
+  std::optional<u16> buttons = {};
+};
+
+/** The types offered. Index 0 is Automatic, which changes nothing. */
+std::span<const ControllerType> ControllerTypes();
+
+/** The name of a subtype that a driver reports, such as "Rock Band guitar". */
+const char* SubtypeName(u8 subtype);
+
+/**
+ * Shows a slot to the game with a type, as an index into ControllerTypes(), or hides it again.
+ * Any thread.
+ */
+void SetSlotReady(u32 user, bool ready, u8 type_index = 0);
+
+/** Whether the game sees the controller on a slot. Any thread. */
+bool IsSlotReady(u32 user);
+
+/** The type the game sees on a slot, or null for Automatic. Any thread. */
+const ControllerType* GetSlotType(u32 user);
+
+/**
+ * Whether a controller is on a slot. User 0 always reads, from the SDK's idle pad when no
+ * controller is there, so for it this also asks the pad's driver. Any thread.
+ */
+bool HasController(rex::hid::IInputSystem& input, u32 user);
+
+}  // namespace rb3dx
