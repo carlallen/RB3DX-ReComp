@@ -3,3 +3,7 @@
 # Everything is at the SDK default. The register flags make the code faster but
 # can break functions that rely on a caller's registers, so turn them on one at
 # a time, after the game runs.
+
+# The table of function addresses. Its default place is right after the game, at 0x82EF0000 to
+# 0x842EA020, but RB3Enhanced.dll has to load at 0x84000000.
+function_table_base = 0x85000000

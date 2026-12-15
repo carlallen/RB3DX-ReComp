@@ -23,6 +23,7 @@ No game files are included. You need your own copy of the game.
 | `docs/` | Notes on the executable and on fixes |
 | `game_files/` | Your game files (not committed) |
 | `generated/` | Recompiled C++ (build output, never edit) |
+| `rb3e_dll/` | Hooks built into the recompiled RB3Enhanced.dll |
 | `rexglue/` | The SDK (not committed) |
 | `settings/` | Runtime settings |
 | `src/` | Our code: the app, hooks and game fixes |
@@ -52,5 +53,25 @@ Needs Visual Studio 2026 with the C++ workload and Clang 22 or newer. Run these 
    Codegen reports `bcl at 0x82272E90` and `0x82516324 from 0x8275D6E0`. Both are expected, and `src/rb3dx_hooks.cpp` replaces those functions.
 
 4. Start the game with `run_game.bat`.
+
+## RB3Enhanced
+
+[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is recompiled along with the game, so the build needs `RB3Enhanced.dll` next to `default.xex` in `game_files/`. `RB3ELoader.xex` is not needed. The mod reads its settings from `game_files/rb3.ini` and loose files from `game_files/rb3/`. Its defaults are in the mod's source, in `assets/xbox_default_rb3.ini`.
+
+`src/rb3e.h` explains how the mod's patches reach the recompiled game. It needs `--runtime.writable_code_segments=true`, which `run_game.bat` passes. Start the game with `run_game.bat`, the executable alone lacks the settings it needs.
+
+The hooks fit one build of the mod, now commit `c486878` of [carlallen/RB3Enhanced](https://github.com/carlallen/RB3Enhanced), the `NoDebug` file. For another build:
+
+1. Replace `game_files/RB3Enhanced.dll`, and check out the mod's source at the commit it was built from.
+2. Write the hooks again:
+
+   ```powershell
+   rexglue\win-amd64\bin\rexglue.exe -f codegen rb3dx_manifest.toml
+   perl tools/rb3e_gen.pl <path to the mod's source>
+   ```
+
+3. Build as above.
+
+Not connected: the mod's sign-in patches for online play, because `src/xam_users.cpp` answers those questions for the profiles here. Online play is untested. Keep `EnableGoCentral`, `EnableLiveless`, `EnableNATPMP` and `EnableUPnP` off in `rb3.ini`.
 
 To add songs, put CON and LIVE files in `dlc/` and start the game again (see [dlc/README.md](dlc/README.md)).

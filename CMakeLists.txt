@@ -15,9 +15,16 @@ else ()
 endif ()
 rexglue_project(rb3dx OUTPUT_DIR generated/default)
 
+# The recompiled RB3Enhanced.dll, a target that codegen adds. These hooks connect it to the game.
+if (TARGET rb3dx_RB3Enhanced)
+  target_sources(rb3dx_RB3Enhanced PRIVATE rb3e_dll/rb3e_stubs.cpp)
+endif ()
+
 # Host sources. src/main.cpp stays on the executable.
 set(RB3DX_HOST_SOURCES
     src/rb3dx_hooks.cpp
+    src/rb3e.cpp
+    src/rb3e_sites.cpp
     src/dlc_folder.cpp
     src/profiles.cpp
     src/xam_users.cpp

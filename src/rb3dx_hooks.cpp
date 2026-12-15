@@ -9,6 +9,8 @@
 #include <rex/ppc/midasm.h>
 #include <rex/ppc/mmio.h>
 
+#include "rb3e.h"
+
 // Works around a startup freeze in the SDK (seen in 0.14.0 and 0.15.0).
 //
 // The game creates its graphics device twice while it starts. Each time it calls
@@ -44,11 +46,15 @@ REX_HOOK_RAW(sub_82272E68) {
   REX_STORE_U32(ctx.r1.u32, static_cast<u32>(caller_sp));
   const u32 app = ctx.r1.u32 + kAppOffset;
 
+  // The mod patches the call below when it loads, to set itself up before the app object exists.
+  rb3e::Load(base);
+
   // Construct the app object.
   ctx.r3.u64 = app;
   ctx.r4.u64 = argc;
   ctx.r5.u64 = argv;
-  sub_82270E68(ctx, base);
+  ctx.lr = 0x82272E8C;
+  rb3e::Call(ctx, base, rb3e::GetCallTarget(base, 0x82272E88));
 
   // Run the main loop. This is the call that codegen misses.
   ctx.r3.u64 = app;
@@ -65,8 +71,8 @@ REX_HOOK_RAW(sub_82272E68) {
 // Evaluates a script node. r3 is the result, r4 points to the node pointer.
 // Replaced whole, because 0x8275D6E0 jumps to a type check that was patched into
 // spare space at 0x82516324, and that code jumps back into the middle of this
-// function.
-REX_HOOK_RAW(sub_8275D670) {
+// function. RB3Enhanced patches this function too, so the hook itself is in src/rb3e_sites.cpp.
+REX_EXTERN(rb3dx_DataSetOriginal) {
   constexpr u32 kFrameSize = 128;
 
   const u32 result = ctx.r3.u32;
