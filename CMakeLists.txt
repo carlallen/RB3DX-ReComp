@@ -16,15 +16,7 @@ endif ()
 rexglue_project(rb3dx OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(RB3DX_HOST_SOURCES
-    src/rb3dx_hooks.cpp
-    src/dlc_folder.cpp
-    src/profiles.cpp
-    src/xam_users.cpp
-    src/controller_types.cpp
-    src/xnet_random.cpp
-    src/controller_setup.cpp
-    src/launcher.cpp)
+set(RB3DX_HOST_SOURCES src/rb3dx_hooks.cpp src/dlc_folder.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(rb3dx_common OBJECT ${RB3DX_HOST_SOURCES})
@@ -38,9 +30,3 @@ endif ()
 
 rexglue_setup_target(rb3dx)
 target_link_libraries(rb3dx PRIVATE rb3dx_common)
-
-# A map of the executable, so the host addresses in a crash report can be traced to the recompiled
-# guest functions (sub_8XXXXXXX).
-if (WIN32)
-  target_link_options(rb3dx PRIVATE "LINKER:/MAP:$<TARGET_FILE_DIR:rb3dx>/rb3dx.map")
-endif ()
