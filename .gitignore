@@ -12,6 +12,7 @@ rexglue/*
 
 # Codegen and build output
 generated/
+/rb3dx_manifest.toml
 out/
 
 # Logs, archives and editor state

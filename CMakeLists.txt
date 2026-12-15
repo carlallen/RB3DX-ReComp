@@ -13,9 +13,11 @@ if (REXSDK_DIR)
 else ()
   find_package(rexglue 0.15.0 REQUIRED CONFIG)
 endif ()
+include(cmake/write-manifest.cmake)
 rexglue_project(rb3dx OUTPUT_DIR generated/default)
 
-# The recompiled RB3Enhanced.dll, a target that codegen adds. These hooks connect it to the game.
+# The recompiled RB3Enhanced.dll, a target that codegen adds when the mod is in game_files/. These
+# hooks connect it to the game.
 if (TARGET rb3dx_RB3Enhanced)
   target_sources(rb3dx_RB3Enhanced PRIVATE rb3e_dll/rb3e_stubs.cpp)
 endif ()

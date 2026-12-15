@@ -15,6 +15,6 @@ Afterwards the folder should contain at least:
     gen/main_xbox_0.ark ... main_xbox_9.ark
     gen/patch_xbox.hdr          added by Deluxe
     gen/patch_xbox_0.ark        added by Deluxe
-    RB3Enhanced.dll             the RB3Enhanced mod, see the main README
+    RB3Enhanced.dll             optional, the RB3Enhanced mod, see the main README
 
 If the `patch_xbox` files are missing, Deluxe has not been applied.

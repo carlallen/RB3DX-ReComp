@@ -1,0 +1,10 @@
+# Added to rb3dx_manifest.toml when game_files/RB3Enhanced.dll exists.
+
+# The RB3Enhanced mod, recompiled into its own DLL. See src/rb3e.h.
+[[modules]]
+guest_path = "rb3enhanced.dll"
+file_path = "game_files/RB3Enhanced.dll"
+out_directory_path = "generated/rb3enhanced"
+includes = [
+    "config/rb3e_functions.toml",   # placeholder functions, written by tools/rb3e_gen.pl
+]
