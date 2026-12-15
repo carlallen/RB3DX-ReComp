@@ -1,8 +1,12 @@
 # Codegen flags and analysis settings.
 #
-# Everything is at the SDK default. The register flags make the code faster but
-# can break functions that rely on a caller's registers, so turn them on one at
-# a time, after the game runs.
+# Keep the CTR, XER and CR registers in local variables, which lets the compiler optimize them.
+# That breaks a function that reads one of them as its caller left it, and codegen does not warn
+# about it. No function in this game or in RB3Enhanced.dll does. The SDK's other *_as_local flags
+# are off: they have not been checked.
+ctr_as_local = true
+xer_as_local = true
+cr_as_local = true
 
 # The table of function addresses. Its default place is right after the game, at 0x82EF0000 to
 # 0x842EA020, but RB3Enhanced.dll has to load at 0x84000000.
