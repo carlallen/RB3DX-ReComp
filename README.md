@@ -52,10 +52,12 @@ Needs Visual Studio 2026 with the C++ workload and Clang 22 or newer. Run these 
 
 4. Start the game with `run_game.bat`.
 
+## DLC
+
+To add songs, put CON and LIVE files in `dlc/` and start the game again (see [dlc/README.md](dlc/README.md)).
+
 ## RB3Enhanced
 
 [RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. To use it, install it like normal into `game_files/`, then run both commands of the build step again.
 
 Not connected: the mod's sign-in patches for online play, because `src/xam_users.cpp` answers those questions for the profiles here. Online play is untested. Keep `EnableGoCentral`, `EnableLiveless`, `EnableNATPMP` and `EnableUPnP` off in `rb3.ini`.
-
-To add songs, put CON and LIVE files in `dlc/` and start the game again (see [dlc/README.md](dlc/README.md)).
