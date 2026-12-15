@@ -71,7 +71,8 @@ REX_HOOK_RAW(sub_82272E68) {
 // Evaluates a script node. r3 is the result, r4 points to the node pointer.
 // Replaced whole, because 0x8275D6E0 jumps to a type check that was patched into
 // spare space at 0x82516324, and that code jumps back into the middle of this
-// function. RB3Enhanced patches this function too, so the hook itself is in src/rb3e_sites.cpp.
+// function. RB3Enhanced patches this function too, so the hook itself is in
+// generated/rb3e/rb3e_sites.cpp, or src/rb3e_none.cpp in a build without the mod.
 REX_EXTERN(rb3dx_DataSetOriginal) {
   constexpr u32 kFrameSize = 128;
 

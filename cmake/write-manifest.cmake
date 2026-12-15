@@ -1,18 +1,12 @@
 # Writes rb3dx_manifest.toml, the file that codegen reads. Include before rexglue_project.
 #
 # RB3Enhanced is optional: its module is in the manifest only when game_files/RB3Enhanced.dll
-# exists. CONFIGURE_DEPENDS repeats that check when a build starts. That is enough after the DLL is
-# added. After it is removed, configure by hand first, because the build runs codegen with the old
-# manifest before it configures.
-
-file(GLOB _rb3e_dll CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/game_files/RB3Enhanced.dll")
+# exists (RB3E_DLL, from cmake/rb3enhanced.cmake). After the DLL is replaced or removed, configure
+# by hand first, because the build runs codegen with the old manifest before it configures.
 
 set(_parts "${CMAKE_CURRENT_SOURCE_DIR}/config/manifest_game.toml")
-if (_rb3e_dll)
-  message(STATUS "RB3Enhanced: found, building with the mod")
+if (RB3E_DLL)
   list(APPEND _parts "${CMAKE_CURRENT_SOURCE_DIR}/config/manifest_rb3e.toml")
-else ()
-  message(STATUS "RB3Enhanced: no game_files/RB3Enhanced.dll, building without the mod")
 endif ()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_parts})
 

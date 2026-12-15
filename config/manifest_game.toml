@@ -5,7 +5,7 @@
 name = "rb3dx"
 sdk_version = "0.15.0"
 game_root = "game_files"
-hook_sources = ["src"]
+hook_sources = ["src", "generated/rb3e"]
 
 [entrypoint]
 file_path = "game_files/default.xex"

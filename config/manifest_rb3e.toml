@@ -6,5 +6,5 @@ guest_path = "rb3enhanced.dll"
 file_path = "game_files/RB3Enhanced.dll"
 out_directory_path = "generated/rb3enhanced"
 includes = [
-    "config/rb3e_functions.toml",   # placeholder functions, written by tools/rb3e_gen.pl
+    "generated/rb3e/rb3e_functions.toml",  # placeholder functions, written by tools/rb3e_gen.pl
 ]

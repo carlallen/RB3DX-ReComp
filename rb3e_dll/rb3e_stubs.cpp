@@ -60,4 +60,4 @@ void RunStub(PPCContext& ctx, u8* base, u32 address) {
 
 #define RB3E_STUB(address) \
   REX_HOOK_RAW(sub_##address) { RunStub(ctx, base, 0x##address); }
-#include "rb3e_stubs.inc"
+#include "generated/rb3e/rb3e_stubs.inc"

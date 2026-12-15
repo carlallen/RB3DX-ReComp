@@ -43,6 +43,6 @@ RB3Enhanced does not build on Linux yet: `rb3e_dll/rb3e_stubs.cpp` uses Windows 
 
 `src/rb3e.h` explains how the mod's patches reach the recompiled game. `cmake/write-manifest.cmake` adds the mod to the build when `game_files/RB3Enhanced.dll` exists.
 
-The hooks fit one build of the mod. `tools/rb3e_gen.pl` writes them, and the comment at its top explains how to run it for another build.
+The hooks fit one build of the mod, so configure writes them for the DLL that is there, to `generated/rb3e/`. `cmake/rb3enhanced.cmake` reads the commit from the DLL, downloads its source from the [RB3Enhanced repository](https://github.com/RBEnhanced/RB3Enhanced), and runs `tools/rb3e_gen.pl`. GitHub serves the commits of public forks at that address too. To use a local copy of the source, configure with `-DRB3E_SOURCE_DIR=<folder>`.
 
 The mod's sign-in patches are not connected, because `src/xam_users.cpp` answers those questions for the profiles here.
