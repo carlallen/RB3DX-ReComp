@@ -89,7 +89,7 @@ Run the commands in an **x64 Developer PowerShell**.
 ## Controllers and profiles
 
 - Press **A** on a controller to join, then pick its type: gamepad, Rock Band guitar, Guitar Hero guitar, drums or keys. Up to four players can join.
-- Use the game's sign-in button to pick or add a profile. Each profile has its own saves.
+- Pick your profile in the game's **Choose Profile** menu when you join, or add one with **New Profile** and a keyboard. Each profile has its own saves.
 - **Drop out** in the game's menu signs you out and disconnects your controller. Press **A** to join again.
 
 ## DLC

@@ -36,6 +36,10 @@ Codegen reports `bcl at 0x82272E90` and `0x82516324 from 0x8275D6E0`. Both are e
 
 The SDK's `XNetRandom` always returns the same bytes, which gave every player the same ID. `src/xnet_random.cpp` returns real random bytes.
 
+## Profile menu
+
+The game's "Choose Profile" menu lists the profiles of `saves/profiles.txt`, with the one used last first. `src/profile_menu.cpp` fills a list that the game has for swapping to another signed in profile. "New Profile" is the game's "Sign In" row, and opens a window of `src/controller_setup.cpp` that asks for a name. Other sign-in prompts in the game open the sign-in window of that file, which lists the profiles too.
+
 ## Exit Game
 
 Deluxe has an Exit Game button for PC, inside `#ifdef MHX_PC` in its scripts. `src/exit_button.cpp` defines that macro when the game starts. Deluxe also uses it to stop forcing vsync on, and to hide its own vsync setting.

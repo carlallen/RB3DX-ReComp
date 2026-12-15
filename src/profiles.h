@@ -39,7 +39,10 @@ struct Profile {
   std::string name;
 };
 
-/** The profiles in <user root>/profiles.txt, one per line: the XUID in hex, a tab, the name. */
+/**
+ * The profiles in <user root>/profiles.txt, one per line: the XUID in hex, a tab, the name. The one
+ * used last comes first.
+ */
 class ProfileStore {
  public:
   explicit ProfileStore(std::filesystem::path file);
@@ -53,7 +56,7 @@ class ProfileStore {
   const std::vector<Profile>& List() const { return profiles_; }
 
   /**
-   * Adds a profile with a new XUID.
+   * Adds a profile with a new XUID at the front of the list.
    *
    * @return The index of the new profile, or nothing when the name is not valid (see CheckName).
    */
@@ -61,6 +64,9 @@ class ProfileStore {
 
   /** Renames a profile. Its XUID, and so its saves, stay. */
   bool Rename(size_t index, std::string_view name);
+
+  /** Moves a profile to the front of the list, where the one used last belongs. */
+  void MoveToFront(u64 xuid);
 
   /**
    * Checks a name: 1 to 15 letters, digits or spaces, starting with a letter, and not the name of

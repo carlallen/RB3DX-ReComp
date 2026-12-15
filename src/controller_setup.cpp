@@ -10,11 +10,13 @@
 //   makes the controller a player: the first one to press A is player 1 (game pad 0), the next
 //   player 2, and so on (see AssignPad). A controller that cancels or disconnects frees its
 //   number for the next one.
-// - The sign-in window, which the game's sign-in button opens (XamShowSigninUI). It shows for the
-//   player who pressed the button, taken to be the set up controller that last pressed a button. The player picks a profile or "Not signed in"
-//   with up and down and A, or keeps the current sign-in with B. The game reads no buttons while
-//   it is open. Profiles can be added with the keyboard. On closing, the game hears the
-//   notifications a console sends.
+// - The sign-in window, which "New Profile" in the game's profile menu (src/profile_menu.cpp) and
+//   the sign-in buttons of other menus open (XamShowSigninUI). It shows for the player who pressed
+//   the button, taken to be the set up controller that last pressed a button. The player picks a
+//   profile or "Not signed in" with up and down and A, or keeps the current sign-in with B. The
+//   game reads no buttons while it is open. Profiles can be added with the keyboard. On closing,
+//   the game hears the notifications a console sends. From "New Profile" the window only asks for
+//   a name, since the menu lists the profiles itself, and signs the new profile in.
 //
 // The overlay does not take exclusive input: the SDK reads every pad as neutral while a dialog
 // holds it, which would hide the controllers from the overlay too.
@@ -39,6 +41,7 @@
 #include <stop_token>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <imgui.h>
 
@@ -52,6 +55,7 @@
 
 #include "controller_types.h"
 #include "game_dialog.h"
+#include "profile_menu.h"
 #include "profiles.h"
 
 namespace rb3dx {
@@ -89,11 +93,39 @@ class ControllerSetup {
     thread_ = std::jthread([this](std::stop_token stop) { Run(stop); });
   }
 
+  // See the functions of the same name in controller_setup.h.
+  std::vector<Profile> FreeProfiles(u32 pad) {
+    std::lock_guard lock(mutex_);
+    std::vector<Profile> free;
+    for (const Profile& profile : profiles_.List()) {
+      if (!PlayerOf(profile.xuid, pad)) {
+        free.push_back(profile);
+      }
+    }
+    return free;
+  }
+
+  void SignInProfile(u32 pad, u64 xuid) {
+    std::lock_guard lock(mutex_);
+    const auto& list = profiles_.List();
+    const auto it = std::find_if(list.begin(), list.end(),
+                                 [xuid](const Profile& p) { return p.xuid == xuid; });
+    if (it == list.end() || PlayerOf(xuid, pad)) {
+      return;
+    }
+    Apply(pad, *it);
+    Broadcast(kXnSysSigninChanged, SignInMask());
+  }
+
   // Draws the open windows. UI thread. Never calls the input system.
   void Draw(ImGuiIO& io) {
     std::lock_guard lock(mutex_);
     if (sign_in_ == SignInStage::kOpen && signer_) {
-      DrawSignIn(io, *signer_);
+      if (naming_) {
+        DrawNewProfile(io, *signer_);
+      } else {
+        DrawSignIn(io, *signer_);
+      }
     }
     for (u32 user = 0; user < kMaxUsers; ++user) {
       if (slots_[user].stage == Stage::kPicking) {
@@ -232,9 +264,15 @@ class ControllerSetup {
           }
         } else if (signer_ == user) {
           if (pressed & (kPadA | kPadStart)) {
-            FinishSignIn(true);
+            if (naming_) {
+              AddAndSignIn();
+            } else {
+              FinishSignIn(true);
+            }
           } else if (pressed & kPadB) {
             FinishSignIn(false);
+          } else if (naming_) {
+            break;
           } else if (pressed & (kPadDPadDown | kPadDPadRight)) {
             MoveChoice(+1);
           } else if (pressed & (kPadDPadUp | kPadDPadLeft)) {
@@ -291,8 +329,11 @@ class ControllerSetup {
 
   void BeginSignIn() {
     message_.clear();
+    new_name_[0] = '\0';
     signer_ = FindSigner();
     const auto pad = signer_ ? SlotPad(*signer_) : std::nullopt;
+    naming_ = pad && IsProfileMenuOpen(*pad);
+    focus_name_ = naming_;
     if (!pad) {
       // Nobody to sign in. Close at once, so the game is not left waiting.
       REXLOG_WARN("profiles: the game asks to sign in, but no controller is set up");
@@ -319,13 +360,7 @@ class ControllerSetup {
   void FinishSignIn(bool apply) {
     const auto pad = signer_ ? SlotPad(*signer_) : std::nullopt;
     if (apply && pad && Allowed(choice_)) {
-      SignIns sign_ins;
-      for (u32 other = 0; other < kMaxUsers; ++other) {
-        sign_ins[other] = GetSignIn(other);
-      }
-      sign_ins[*pad] = choice_ ? std::optional<Profile>(profiles_.List()[choice_ - 1])
-                               : std::nullopt;
-      SetSignIns(sign_ins);
+      Apply(*pad, choice_ ? std::optional<Profile>(profiles_.List()[choice_ - 1]) : std::nullopt);
     }
     sign_in_ = SignInStage::kClosing;
     signer_.reset();
@@ -333,20 +368,36 @@ class ControllerSetup {
     Broadcast(kXnSysUi, 0);
   }
 
+  // Signs a profile in on a pad, or signs the pad out, without telling the game.
+  void Apply(u32 pad, std::optional<Profile> profile) {
+    SignIns sign_ins;
+    for (u32 other = 0; other < kMaxUsers; ++other) {
+      sign_ins[other] = other == pad ? profile : GetSignIn(other);
+    }
+    SetSignIns(sign_ins);
+    if (profile) {
+      profiles_.MoveToFront(profile->xuid);
+    }
+  }
+
+  // The player other than the one on own_pad who has a profile signed in, or nothing.
+  static std::optional<u32> PlayerOf(u64 xuid, std::optional<u32> own_pad) {
+    for (u32 pad = 0; pad < kMaxUsers; ++pad) {
+      const auto profile = GetSignIn(pad);
+      if (pad != own_pad && profile && profile->xuid == xuid) {
+        return pad;
+      }
+    }
+    return std::nullopt;
+  }
+
   // The player another profile is signed in on, so it cannot be picked here, or nothing.
   std::optional<u32> TakenBy(size_t position) const {
     if (position == 0 || position > profiles_.List().size()) {
       return std::nullopt;
     }
-    const u64 xuid = profiles_.List()[position - 1].xuid;
-    const auto own = signer_ ? SlotPad(*signer_) : std::nullopt;
-    for (u32 pad = 0; pad < kMaxUsers; ++pad) {
-      const auto profile = GetSignIn(pad);
-      if (pad != own && profile && profile->xuid == xuid) {
-        return pad;
-      }
-    }
-    return std::nullopt;
+    return PlayerOf(profiles_.List()[position - 1].xuid,
+                    signer_ ? SlotPad(*signer_) : std::nullopt);
   }
 
   bool Allowed(size_t position) const {
@@ -404,16 +455,49 @@ class ControllerSetup {
     dialog.Text(message_.empty() ? " " : message_, kSmall, Tone::kWarning);
   }
 
-  // Adds the profile typed into the sign-in window and highlights it.
-  void AddProfile() {
+  // The window for "New Profile".
+  void DrawNewProfile(ImGuiIO& io, u32 user) {
+    using Tone = GameDialog::Tone;
+    constexpr float kHeight = 300.0f;
+    constexpr float kSmall = 18.0f;
+    constexpr float kContent =
+        22.0f + 4.0f + 27.0f + 22.0f + GameDialog::kInputHeight + 10.0f + kSmall;
+    GameDialog dialog(io, "###rb3dx_new_profile", kHeight);
+    dialog.Space((kHeight - kContent) * 0.5f);
+    dialog.Text(std::format("Player {}", SlotPad(user).value_or(user) + 1), 22.0f, Tone::kDim);
+    dialog.Space(4.0f);
+    dialog.Text("Name your new profile", 27.0f);
+    dialog.Space(22.0f);
+    const bool add =
+        dialog.Input("Profile name", new_name_, sizeof(new_name_), "ADD", focus_name_);
+    focus_name_ = false;
+    dialog.Space(10.0f);
+    dialog.Text(message_.empty() ? " " : message_, kSmall, Tone::kWarning);
+    if (add) {
+      AddAndSignIn();
+    }
+  }
+
+  // Adds the profile typed into the window for "New Profile" and signs it in. With a name that is
+  // not valid, the window stays open and says why.
+  void AddAndSignIn() {
+    if (AddProfile()) {
+      FinishSignIn(true);
+    }
+  }
+
+  // Adds the profile typed into the sign-in window and highlights it. Returns false, with a message
+  // for the player, when the name is not valid.
+  bool AddProfile() {
     message_ = profiles_.CheckName(new_name_);
     if (!message_.empty()) {
-      return;
+      return false;
     }
     if (const auto index = profiles_.Create(new_name_)) {
       choice_ = *index + 1;
     }
     new_name_[0] = '\0';
+    return true;
   }
 
   // --- The type picker. Every function here runs with mutex_ held. ---
@@ -518,15 +602,28 @@ class ControllerSetup {
   std::optional<u32> signer_;        // The controller slot signing in while the window is open.
   size_t choice_ = 0;                // The highlighted position in the sign-in list.
   char new_name_[kMaxNameLength + 1] = {};
+  bool naming_ = false;      // The window only asks for the name of a new profile.
+  bool focus_name_ = false;  // Put the keyboard in the name box on the next frame.
   std::string message_;
   std::jthread thread_;  // Last, so it stops before the state it uses goes away.
 };
+
+// The setup the game's threads reach through the functions below, null when there is none.
+std::mutex g_setup_mutex;
+ControllerSetup* g_setup = nullptr;
 
 // The dialog the UI system draws. It owns the setup, so the poll thread stops with it.
 class ControllerSetupOverlay final : public rex::ui::DialogBase {
  public:
   ControllerSetupOverlay(IInputSystem& input, std::filesystem::path profiles_file)
-      : setup_(input, std::move(profiles_file)) {}
+      : setup_(input, std::move(profiles_file)) {
+    std::lock_guard lock(g_setup_mutex);
+    g_setup = &setup_;
+  }
+  ~ControllerSetupOverlay() override {
+    std::lock_guard lock(g_setup_mutex);
+    g_setup = nullptr;
+  }
 
   bool Draw(ImGuiIO& io) override {
     setup_.Draw(io);
@@ -566,6 +663,18 @@ void OpenSignIn(u32 panes, u32 flags) {
   }
   Broadcast(kXnSysUi, 1);
   g_sign_in_requested.store(true);
+}
+
+std::vector<Profile> FreeProfiles(u32 pad) {
+  std::lock_guard lock(g_setup_mutex);
+  return g_setup ? g_setup->FreeProfiles(pad) : std::vector<Profile>();
+}
+
+void SignInProfile(u32 pad, u64 xuid) {
+  std::lock_guard lock(g_setup_mutex);
+  if (g_setup) {
+    g_setup->SignInProfile(pad, xuid);
+  }
 }
 
 bool IsGameInputPaused() { return g_input_paused.load(); }

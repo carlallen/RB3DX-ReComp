@@ -36,6 +36,7 @@ set(RB3DX_HOST_SOURCES
     src/rb3e.cpp
     src/dlc_folder.cpp
     src/profiles.cpp
+    src/profile_menu.cpp
     src/xam_users.cpp
     src/controller_types.cpp
     src/controller_setup.cpp

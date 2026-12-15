@@ -158,10 +158,10 @@ std::optional<size_t> ProfileStore::Create(std::string_view name) {
   if (!CheckName(name).empty()) {
     return std::nullopt;
   }
-  profiles_.push_back({NewXuid(profiles_), Trim(name)});
-  REXLOG_INFO("profiles: created '{}' ({:016X})", profiles_.back().name, profiles_.back().xuid);
+  profiles_.insert(profiles_.begin(), {NewXuid(profiles_), Trim(name)});
+  REXLOG_INFO("profiles: created '{}' ({:016X})", profiles_.front().name, profiles_.front().xuid);
   Save();
-  return profiles_.size() - 1;
+  return 0;
 }
 
 bool ProfileStore::Rename(size_t index, std::string_view name) {
@@ -172,6 +172,16 @@ bool ProfileStore::Rename(size_t index, std::string_view name) {
   profiles_[index].name = Trim(name);
   Save();
   return true;
+}
+
+void ProfileStore::MoveToFront(u64 xuid) {
+  const auto it = std::find_if(profiles_.begin(), profiles_.end(),
+                               [xuid](const Profile& p) { return p.xuid == xuid; });
+  if (it == profiles_.end() || it == profiles_.begin()) {
+    return;
+  }
+  std::rotate(profiles_.begin(), it, it + 1);
+  Save();
 }
 
 void SetSignIns(const SignIns& sign_ins) {

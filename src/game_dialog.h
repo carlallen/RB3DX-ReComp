@@ -62,9 +62,11 @@ class GameDialog {
    * A text box with a button after it.
    *
    * @param hint Shown while the box is empty.
+   * @param focus Puts the keyboard in the box. Pass it on the first frame only.
    * @return Whether the button was clicked or Enter was pressed.
    */
-  bool Input(const char* hint, char* text, size_t size, const char* button);
+  bool Input(const char* hint, char* text, size_t size, const char* button,
+             bool focus = false);
 
  private:
   void DrawPanel();

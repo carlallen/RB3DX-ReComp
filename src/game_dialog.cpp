@@ -208,7 +208,8 @@ bool GameDialog::Choice(std::string_view label, bool highlighted, bool enabled,
   return clicked && enabled;
 }
 
-bool GameDialog::Input(const char* hint, char* text, size_t size, const char* button) {
+bool GameDialog::Input(const char* hint, char* text, size_t size, const char* button,
+                       bool focus) {
   const ImGuiStyle& style = ImGui::GetStyle();
   // PushFont takes a size from before ImGui's own scaling.
   const float unscaled = style.FontSizeBase / ImGui::GetFontSize();
@@ -234,6 +235,9 @@ bool GameDialog::Input(const char* hint, char* text, size_t size, const char* bu
   const float x = std::floor((min_.x + max_.x - width) * 0.5f);
   ImGui::SetCursorScreenPos(ImVec2(x, y_));
   ImGui::SetNextItemWidth(kInputWidth * scale_);
+  if (focus) {
+    ImGui::SetKeyboardFocusHere();
+  }
   const bool enter =
       ImGui::InputTextWithHint("##input", hint, text, size, ImGuiInputTextFlags_EnterReturnsTrue);
   ImGui::SetCursorScreenPos(ImVec2(x + kInputWidth * scale_ + gap, y_));

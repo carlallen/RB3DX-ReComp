@@ -2,7 +2,11 @@
 
 #pragma once
 
+#include <vector>
+
 #include <rex/types.h>
+
+#include "profiles.h"
 
 namespace rex::kernel {
 class TitleRuntime;
@@ -29,6 +33,18 @@ void StartControllerSetup(rex::kernel::TitleRuntime& title);
  * @param flags The XamShowSigninUI flags.
  */
 void OpenSignIn(u32 panes, u32 flags);
+
+/**
+ * The profiles a player can sign in with: all but those signed in on other pads, with the one used
+ * last first. Any thread.
+ */
+std::vector<Profile> FreeProfiles(u32 pad);
+
+/**
+ * Signs a profile in on a game pad and tells the game with XN_SYS_SIGNINCHANGED. Does nothing when
+ * another player has the profile. Any thread.
+ */
+void SignInProfile(u32 pad, u64 xuid);
 
 /** Whether the game reads no buttons now, because the sign-in overlay is open. Any thread. */
 bool IsGameInputPaused();
