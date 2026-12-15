@@ -13,8 +13,9 @@ class Rb3dxApp : public rex::app::TitleApp {
 
  protected:
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
-    // Song packs dropped into dlc\ in the project folder. The path is relative to the working
-    // directory, like title.game_root, and run_game.bat starts the game in the project folder.
+    // Song packs dropped into dlc/ in the project folder. The path is relative to the working
+    // directory, like title.game_root, and run_game.bat and run_game.sh start the game in the
+    // project folder.
     rb3dx::SyncDlcFolder(title, "dlc");
     // Each profile keeps its own saves.
     rb3dx::AttachUsers(title);

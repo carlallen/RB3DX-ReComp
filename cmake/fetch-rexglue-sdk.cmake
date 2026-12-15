@@ -6,19 +6,38 @@
 # Does nothing when the pinned archive is already unpacked. A folder that holds
 # another version is renamed, never deleted.
 #
-# To move to another release, change the version and hash below. GitHub lists
+# To move to another release, change the version and hashes below. GitHub lists
 # the SHA-256 of each archive on the release page.
 
 cmake_minimum_required(VERSION 3.25)
 
-set(REXSDK_PLATFORM "win-amd64")
 set(REXSDK_VERSION "0.15.0")
+set(REXSDK_SHA256_win-amd64 "4e0677a3057a93f0f83dfd71ca0a084daa671329bef5b97e3e9d013215d277c0")
+set(REXSDK_SHA256_linux-amd64 "d017bc343f212b590623a155c4aceec1e26a05d34e4f8667ae23f47c40425fc9")
+set(REXSDK_SHA256_linux-arm64 "99b05d08fcfa12e46c749ac043b09699291c9bce18cd1d60a8c8a75a9c75f5ae")
+
+# The platform of this computer. Override with -DREXSDK_PLATFORM=...
+if(NOT DEFINED REXSDK_PLATFORM)
+    if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+        execute_process(COMMAND uname -m OUTPUT_VARIABLE machine OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(machine MATCHES "^(aarch64|arm64)$")
+            set(REXSDK_PLATFORM "linux-arm64")
+        else()
+            set(REXSDK_PLATFORM "linux-amd64")
+        endif()
+    else()
+        set(REXSDK_PLATFORM "win-amd64")
+    endif()
+endif()
 # REXSDK_URL and REXSDK_SHA256 can be overridden with -D to use a local archive.
 if(NOT DEFINED REXSDK_URL)
     set(REXSDK_URL "https://github.com/rexglue/rexglue-sdk/releases/download/v${REXSDK_VERSION}/rexglue-sdk-${REXSDK_VERSION}-${REXSDK_PLATFORM}.zip")
 endif()
 if(NOT DEFINED REXSDK_SHA256)
-    set(REXSDK_SHA256 "4e0677a3057a93f0f83dfd71ca0a084daa671329bef5b97e3e9d013215d277c0")
+    if(NOT DEFINED REXSDK_SHA256_${REXSDK_PLATFORM})
+        message(FATAL_ERROR "No SDK is pinned for the platform ${REXSDK_PLATFORM}")
+    endif()
+    set(REXSDK_SHA256 "${REXSDK_SHA256_${REXSDK_PLATFORM}}")
 endif()
 if(NOT DEFINED REXSDK_ROOT)
     set(REXSDK_ROOT "${CMAKE_CURRENT_LIST_DIR}/../rexglue")

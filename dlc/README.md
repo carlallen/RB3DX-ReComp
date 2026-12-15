@@ -11,4 +11,4 @@ Each time the game starts, it checks this folder:
 
 The log, in `out/build/win-amd64/Release/logs/`, has a line for each package, starting with `dlc:`, and a summary line.
 
-The folder is found relative to the folder the game starts in. `run_game.bat` starts the game in the project folder.
+The folder is found relative to the folder the game starts in. `run_game.bat` and `run_game.sh` start the game in the project folder.

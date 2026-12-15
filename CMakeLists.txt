@@ -13,6 +13,13 @@ if (REXSDK_DIR)
 else ()
   find_package(rexglue 0.15.0 REQUIRED CONFIG)
 endif ()
+
+if (UNIX AND NOT APPLE)
+  # Square roots become CPU instructions instead of calls to sqrtf, which glibc 2.43 gave a new
+  # version. With the call, a build from a new distribution does not start on an older one.
+  add_compile_options(-fno-math-errno)
+endif ()
+
 include(cmake/write-manifest.cmake)
 rexglue_project(rb3dx OUTPUT_DIR generated/default)
 

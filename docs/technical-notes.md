@@ -19,7 +19,7 @@
 
 ## Launch options
 
-`run_game.bat` starts the game with `--gpu.xenos.readback_resolve=full`. Without it, the band members' textures are black or multicoloured, because the game reads back textures it draws on the GPU. `fast` fixes the band members too, but it copies a frame late, and solid blue frames then flash between the shots of the song intro.
+`run_game.bat` (Windows) and `run_game.sh` (Linux) start the game with `--gpu.xenos.readback_resolve=full`. Without it, the band members' textures are black or multicoloured, because the game reads back textures it draws on the GPU. `fast` fixes the band members too, but it copies a frame late, and solid blue frames then flash between the shots of the song intro.
 
 It also passes `--title.game_writable=true`, because Deluxe saves its settings as `dx_*.dta` files in the game folder. Without it, the SDK opens `game_files` read-only and Deluxe reports that it could not save its settings.
 
@@ -32,6 +32,12 @@ A startup freeze in the SDK is worked around in `src/rb3dx_hooks.cpp`: when the 
 Codegen reports `bcl at 0x82272E90` and `0x82516324 from 0x8275D6E0`. Both are expected, and `src/rb3dx_hooks.cpp` replaces those functions.
 
 The SDK's `XNetRandom` always returns the same bytes, which gave every player the same ID. `src/xnet_random.cpp` returns real random bytes.
+
+## Linux
+
+The SDK draws with Vulkan on Linux. Its package was built with libstdc++ 13, and configure stops when the compiler uses another release and GCC 13 is not installed.
+
+RB3Enhanced does not build on Linux yet: `rb3e_dll/rb3e_stubs.cpp` uses Windows functions to find `rb3e_FindOriginal` in the executable.
 
 ## RB3Enhanced
 

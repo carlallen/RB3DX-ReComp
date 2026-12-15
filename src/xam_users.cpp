@@ -10,7 +10,7 @@
 // - The sign-in questions (XUID, name, state, sign-in info) are answered here from the table.
 // - XamShowSigninUI, the game's sign-in button, opens this project's sign-in overlay
 //   (src/controller_setup.cpp) instead.
-// - The others call the SDK's own export, which rexkernel.dll still exports by name, after
+// - The others call the SDK's own export, which the SDK's kernel library still exports by name, after
 //   changing what the SDK would get wrong for a signed out user, or for users 1 to 3.
 // - The save exports run with the SDK profile's XUID set to the calling user's profile. The SDK
 //   keeps saves in user/<XUID>/, so each profile gets its own folder. The XUID is changed under a
@@ -34,7 +34,12 @@
 #include <string>
 #include <utility>
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <sys/uio.h>
+#include <unistd.h>
+#endif
 
 #include <rex/kernel/title_runtime.h>
 #include <rex/kernel/types/status.h>
@@ -46,6 +51,7 @@
 
 #include "controller_setup.h"
 #include "controller_types.h"
+#include "host_symbols.h"
 #include "profiles.h"
 
 namespace rb3dx {
@@ -58,6 +64,7 @@ std::atomic<u64*> g_sdk_xuid{nullptr};
 std::mutex g_swap_mutex;
 
 bool IsReadable(const void* address, size_t size) {
+#ifdef _WIN32
   MEMORY_BASIC_INFORMATION info{};
   if (!VirtualQuery(address, &info, sizeof(info)) || info.State != MEM_COMMIT ||
       (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
@@ -66,11 +73,23 @@ bool IsReadable(const void* address, size_t size) {
   const auto start = reinterpret_cast<uintptr_t>(address);
   const auto region_end = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize;
   return start + size <= region_end;
+#else
+  // Reads this process through the kernel, which returns an error for a bad address.
+  std::array<u8, 64> buffer;
+  if (size > buffer.size()) {
+    return false;
+  }
+  const iovec local{buffer.data(), size};
+  const iovec remote{const_cast<void*>(address), size};
+  return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(size);
+#endif
 }
 
 // The SDK's UserProfile starts with its XUID, then its name as a std::string. A new SDK profile is
 // always XUID 0xB13EBABEBABEBABE named "User", and "User" is short enough to sit inside the
-// string: the text at +8, the length 4 at +24 and the capacity 15 at +32.
+// string. Where its parts are depends on the C++ library:
+//   MSVC       the text at +8, the length 4 at +24 and the capacity 15 at +32
+//   libstdc++  a pointer to the text at +8, the length 4 at +16 and the text at +24
 bool IsSdkProfile(uintptr_t candidate) {
   if (candidate < 0x10000 || candidate % 8 != 0 || candidate > 0x7FFF'FFFF'FFFFull) {
     return false;
@@ -79,12 +98,19 @@ bool IsSdkProfile(uintptr_t candidate) {
   if (!IsReadable(bytes, 40)) {
     return false;
   }
-  u64 xuid = 0, length = 0, capacity = 0;
-  std::memcpy(&xuid, bytes, 8);
-  std::memcpy(&length, bytes + 24, 8);
-  std::memcpy(&capacity, bytes + 32, 8);
-  return xuid == kSdkProfileXuid && std::memcmp(bytes + 8, "User", 5) == 0 && length == 4 &&
-         capacity == 15;
+  const auto read = [bytes](size_t offset) {
+    u64 value = 0;
+    std::memcpy(&value, bytes + offset, 8);
+    return value;
+  };
+  if (read(0) != kSdkProfileXuid) {
+    return false;
+  }
+#ifdef _WIN32
+  return std::memcmp(bytes + 8, "User", 5) == 0 && read(24) == 4 && read(32) == 15;
+#else
+  return read(8) == candidate + 24 && read(16) == 4 && std::memcmp(bytes + 24, "User", 5) == 0;
+#endif
 }
 
 // The SDK's content manager keeps a reference to the profile. The profile is not reachable
@@ -145,13 +171,12 @@ class ScopedProfile {
   u64 saved_ = 0;
 };
 
-// The SDK's own export of the same name. rexkernel.dll exports it even though this program
-// defines the symbol, so look it up there.
+// The SDK's own export of the same name. The kernel library exports it even though this
+// program defines the symbol, so look it up there.
 PPCFunc* FindOriginal(const char* name) {
-  HMODULE kernel = GetModuleHandleW(L"rexkernel.dll");
-  auto* function = kernel ? reinterpret_cast<PPCFunc*>(GetProcAddress(kernel, name)) : nullptr;
+  auto* function = reinterpret_cast<PPCFunc*>(FindKernelSymbol(name));
   if (!function) {
-    REXLOG_ERROR("profiles: rexkernel.dll does not export {}", name);
+    REXLOG_ERROR("profiles: the SDK kernel library does not export {}", name);
   }
   return function;
 }

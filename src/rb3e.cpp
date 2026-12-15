@@ -158,7 +158,11 @@ void Load(u8* base) {
 }  // namespace rb3e
 
 // The recompiled DLL finds this by name. It returns the game's own function at an address, without
-// the hook that would lead back into the mod.
-extern "C" __declspec(dllexport) ::PPCFunc* rb3e_FindOriginal(u32 address) {
+// the hook that would lead back into the mod. The DLL does not build on Linux yet.
+extern "C"
+#ifdef _WIN32
+__declspec(dllexport)
+#endif
+::PPCFunc* rb3e_FindOriginal(u32 address) {
   return rb3e::FindOriginal(address);
 }
