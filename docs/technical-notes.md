@@ -33,6 +33,12 @@ Codegen reports `bcl at 0x82272E90` and `0x82516324 from 0x8275D6E0`. Both are e
 
 The SDK's `XNetRandom` always returns the same bytes, which gave every player the same ID. `src/xnet_random.cpp` returns real random bytes.
 
+## Exit Game
+
+Deluxe has an Exit Game button for PC, inside `#ifdef MHX_PC` in its scripts. `src/exit_button.cpp` defines that macro when the game starts. Deluxe also uses it to stop forcing vsync on, and to hide its own vsync setting.
+
+The button runs the script command `exit`, and `src/main.cpp` then closes the program. Deluxe's own reboots, such as after a theme change, still show the SDK's box with Restart and Exit.
+
 ## Linux
 
 The SDK draws with Vulkan on Linux. Its package was built with libstdc++ 13, and configure stops when the compiler uses another release and GCC 13 is not installed.

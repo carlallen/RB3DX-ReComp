@@ -40,7 +40,8 @@ set(RB3DX_HOST_SOURCES
     src/controller_types.cpp
     src/controller_setup.cpp
     src/xnet_random.cpp
-    src/drop_out.cpp)
+    src/drop_out.cpp
+    src/exit_button.cpp)
 if (RB3E_DLL)
   list(APPEND RB3DX_HOST_SOURCES generated/rb3e/rb3e_sites.cpp)
 else ()

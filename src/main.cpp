@@ -1,9 +1,11 @@
 // rb3dx - ReXGlue Recompiled Project
 
 #include <rex/app/title_app.h>
+#include <rex/logging/log_category.h>
 
 #include "controller_setup.h"
 #include "dlc_folder.h"
+#include "exit_button.h"
 #include "generated/default/rb3dx_init.h"
 #include "xam_users.h"
 
@@ -23,6 +25,17 @@ class Rb3dxApp : public rex::app::TitleApp {
     // game's sign-in button opens the profile picker.
     rb3dx::StartControllerSetup(title);
     return TitleApp::OnTitleLaunch(title);
+  }
+
+  // Closes the program when the player picks Exit Game. For the rest the SDK asks whether to restart
+  // the game: after an error, and when Deluxe reboots it to apply a setting.
+  void OnTitleExit(rex::kernel::TitleExitReason reason) override {
+    if (reason == rex::kernel::TitleExitReason::kNormalExit && rb3dx::HasPlayerExited()) {
+      REXLOG_INFO("the game exited, closing");
+      RequestShutdown();
+      return;
+    }
+    TitleApp::OnTitleExit(reason);
   }
 };
 
