@@ -13,6 +13,7 @@ if (REXSDK_DIR)
 else ()
   find_package(rexglue 0.15.0 REQUIRED CONFIG)
 endif ()
+include(cmake/rb3enhanced.cmake)
 include(cmake/write-manifest.cmake)
 rexglue_project(rb3dx OUTPUT_DIR generated/default)
 
@@ -26,7 +27,6 @@ endif ()
 set(RB3DX_HOST_SOURCES
     src/rb3dx_hooks.cpp
     src/rb3e.cpp
-    src/rb3e_sites.cpp
     src/dlc_folder.cpp
     src/profiles.cpp
     src/xam_users.cpp
@@ -34,6 +34,11 @@ set(RB3DX_HOST_SOURCES
     src/controller_setup.cpp
     src/xnet_random.cpp
     src/drop_out.cpp)
+if (RB3E_DLL)
+  list(APPEND RB3DX_HOST_SOURCES generated/rb3e/rb3e_sites.cpp)
+else ()
+  list(APPEND RB3DX_HOST_SOURCES src/rb3e_none.cpp)
+endif ()
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(rb3dx_common OBJECT ${RB3DX_HOST_SOURCES})

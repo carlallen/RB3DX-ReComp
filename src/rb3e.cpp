@@ -133,7 +133,7 @@ u32 GetCallTarget(u8* base, u32 address) {
 
 void Load(u8* base) {
   rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
-  if (!runtime) {
+  if (!runtime || GetSites().empty()) {
     return;
   }
   if (!runtime->GetRuntimeSettings().writable_code_segments.Get()) {

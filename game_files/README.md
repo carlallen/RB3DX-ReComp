@@ -31,4 +31,4 @@ Copy these from the RB3Enhanced download. The last four files are in its `rb3` f
 | `ui/resource/fonts/gen/game_origins.milo_xbox` | Game origin icons |
 | `ui/resource/list/gen/list_song_select_browser.milo_xbox` | Game origin icons |
 
-After you add, replace or remove the DLL, run both commands of the build step in the [main README](../README.md) again. The other files are read when the game runs.
+The build reads the commit from the DLL and downloads the matching source from GitHub, so the first build with a DLL needs an internet connection. After you add, replace or remove the DLL, run both commands of the build step in the [main README](../README.md) again. The other files are read when the game runs.

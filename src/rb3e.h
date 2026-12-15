@@ -7,9 +7,9 @@
 // its code from memory, so by themselves those patches do nothing.
 //
 // The DLL is recompiled too, and still writes its patches into guest memory. Each place that it
-// can patch is a Site with a hook (src/rb3e_sites.cpp). The hook reads the instruction there and,
-// when it is no longer the game's own, does what the new one says. So the mod decides at run time
-// what is patched, from rb3.ini for example, and without the mod every site does nothing.
+// can patch is a Site with a hook (generated/rb3e/rb3e_sites.cpp). The hook reads the instruction
+// there and, when it is no longer the game's own, does what the new one says. So the mod decides
+// at run time what is patched, from rb3.ini for example.
 //
 // The other direction is in rb3e_dll/. The mod calls the game through placeholder functions that
 // it also fills in by writing instructions.
@@ -52,7 +52,7 @@ u32 GetCallTarget(u8* base, u32 address);
 // Calls the function at a guest address, in the game or in the mod.
 void Call(PPCContext& ctx, u8* base, u32 target);
 
-// In src/rb3e_sites.cpp.
+// In generated/rb3e/rb3e_sites.cpp, or src/rb3e_none.cpp in a build without the mod.
 std::span<Site> GetSites();
 ::PPCFunc* FindOriginal(u32 address);
 
