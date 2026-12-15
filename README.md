@@ -58,6 +58,6 @@ To add songs, put CON and LIVE files in `dlc/` and start the game again (see [dl
 
 ## RB3Enhanced
 
-[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. To use it, install it like normal into `game_files/`, then run both commands of the build step again.
+[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. To use it, install it like normal into `game_files/`, then run both commands of the build step again. [game_files/README.md](game_files/README.md) lists its files.
 
 Not connected: the mod's sign-in patches for online play, because `src/xam_users.cpp` answers those questions for the profiles here. Online play is untested. Keep `EnableGoCentral`, `EnableLiveless`, `EnableNATPMP` and `EnableUPnP` off in `rb3.ini`.
