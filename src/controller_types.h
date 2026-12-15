@@ -60,6 +60,23 @@ bool IsSlotReady(u32 user);
 const ControllerType* GetSlotType(u32 user);
 
 /**
+ * Gives a controller slot a game pad, the lowest one free, so the controllers become players 1 to
+ * 4 in the order they press A. A slot that has one keeps it. Any thread.
+ *
+ * @return The game pad, or nothing when all four are taken.
+ */
+std::optional<u32> AssignPad(u32 slot);
+
+/** Frees the game pad of a controller slot, for the next controller that presses A. Any thread. */
+void ReleasePad(u32 slot);
+
+/** The controller slot behind a game pad, or nothing. Any thread. */
+std::optional<u32> PadSlot(u32 pad);
+
+/** The game pad of a controller slot, or nothing. Any thread. */
+std::optional<u32> SlotPad(u32 slot);
+
+/**
  * Whether a controller is on a slot. User 0 always reads, from the SDK's idle pad when no
  * controller is there, so for it this also asks the pad's driver. Any thread.
  */

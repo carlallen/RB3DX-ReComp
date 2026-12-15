@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <iterator>
+#include <mutex>
 
 #include <rex/hid/input_system.h>
 #include <rex/hid/pad.h>
@@ -34,7 +35,58 @@ const ControllerType kTypes[] = {
 std::array<std::atomic<u8>, kMaxUsers> g_slot_types{};
 std::array<std::atomic<bool>, kMaxUsers> g_slot_ready{};
 
+std::mutex g_pad_mutex;
+std::array<std::optional<u32>, kMaxUsers> g_pad_slot;  // Game pad -> controller slot.
+
+std::optional<u32> FindPadLocked(u32 slot) {
+  for (u32 pad = 0; pad < kMaxUsers; ++pad) {
+    if (g_pad_slot[pad] == slot) {
+      return pad;
+    }
+  }
+  return std::nullopt;
+}
+
 }  // namespace
+
+std::optional<u32> AssignPad(u32 slot) {
+  if (slot >= kMaxUsers) {
+    return std::nullopt;
+  }
+  std::lock_guard lock(g_pad_mutex);
+  if (const auto pad = FindPadLocked(slot)) {
+    return pad;
+  }
+  for (u32 pad = 0; pad < kMaxUsers; ++pad) {
+    if (!g_pad_slot[pad]) {
+      g_pad_slot[pad] = slot;
+      REXLOG_INFO("controllers: controller slot {} is player {}", slot + 1, pad + 1);
+      return pad;
+    }
+  }
+  return std::nullopt;
+}
+
+void ReleasePad(u32 slot) {
+  std::lock_guard lock(g_pad_mutex);
+  if (const auto pad = FindPadLocked(slot)) {
+    g_pad_slot[*pad].reset();
+    REXLOG_INFO("controllers: player {} is free again", *pad + 1);
+  }
+}
+
+std::optional<u32> PadSlot(u32 pad) {
+  if (pad >= kMaxUsers) {
+    return std::nullopt;
+  }
+  std::lock_guard lock(g_pad_mutex);
+  return g_pad_slot[pad];
+}
+
+std::optional<u32> SlotPad(u32 slot) {
+  std::lock_guard lock(g_pad_mutex);
+  return FindPadLocked(slot);
+}
 
 std::span<const ControllerType> ControllerTypes() { return kTypes; }
 

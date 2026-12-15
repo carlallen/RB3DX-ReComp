@@ -22,7 +22,9 @@ set(RB3DX_HOST_SOURCES
     src/profiles.cpp
     src/xam_users.cpp
     src/controller_types.cpp
-    src/controller_setup.cpp)
+    src/controller_setup.cpp
+    src/xnet_random.cpp
+    src/drop_out.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(rb3dx_common OBJECT ${RB3DX_HOST_SOURCES})

@@ -1,13 +1,22 @@
 // rb3dx - ReXGlue Recompiled Project
 //
-// The controller setup overlay: when a controller first presses A, a window asks what kind of
-// controller it is, with the types of the launcher branch (src/controller_types.h). The player
-// picks with up and down (the d-pad, or the strum bar on a guitar) and A, or B to cancel. The
-// game does not see the controller until then, so the presses made here never reach it.
+// The controller overlay. It shows two kinds of window:
+//
+// - The type picker: when a controller first presses A, a window asks what kind of controller it
+//   is, with the types of the launcher branch (src/controller_types.h). The player picks with up
+//   and down (the d-pad, or the strum bar on a guitar) and A, or B to cancel. The game does not
+//   see the controller until then, so the presses made here never reach it. Pressing A also
+//   makes the controller a player: the first one to press A is player 1 (game pad 0), the next
+//   player 2, and so on (see AssignPad). A controller that cancels or disconnects frees its
+//   number for the next one.
+// - The sign-in window, which the game's sign-in button opens (XamShowSigninUI). It shows for the
+//   player who pressed the button, taken to be the set up controller that last pressed a button. The player picks a profile or "Not signed in"
+//   with up and down and A, or keeps the current sign-in with B. The game reads no buttons while
+//   it is open. Profiles can be added with the keyboard. On closing, the game hears the
+//   notifications a console sends.
 //
 // The overlay does not take exclusive input: the SDK reads every pad as neutral while a dialog
-// holds it, which would hide this controller from the overlay too. The other controllers keep
-// playing meanwhile.
+// holds it, which would hide the controllers from the overlay too.
 //
 // The controllers are read on a thread of this file's own, never while the overlay draws. Reading
 // them on the UI thread deadlocks once the game reads the same controller: the game's read holds
@@ -19,7 +28,9 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <format>
 #include <memory>
 #include <mutex>
@@ -32,7 +43,10 @@
 
 #include <rex/hid/input_system.h>
 #include <rex/hid/pad.h>
+#include <rex/kernel/object/notification_broadcaster.h>
+#include <rex/kernel/title_runtime.h>
 #include <rex/logging/log_category.h>
+#include <rex/path_settings.h>
 #include <rex/ui/ui_system.h>
 
 #include "controller_types.h"
@@ -43,9 +57,27 @@ namespace {
 
 using rex::hid::IInputSystem;
 
+// System notifications, as a console sends them around its own sign-in screen.
+constexpr rex::kernel::XNotificationID kXnSysUi = 0x00000009;             // data: 1 shown, 0 hidden
+constexpr rex::kernel::XNotificationID kXnSysSigninChanged = 0x0000000A;  // data: signed in mask
+
+std::atomic<rex::kernel::INotificationBroadcaster*> g_broadcaster{nullptr};
+std::atomic<bool> g_sign_in_requested{false};
+std::atomic<bool> g_input_paused{false};
+std::atomic<int> g_last_pressed_pad{-1};  // The game pad that last pressed a button, -1 for none.
+std::atomic<u32> g_drop_out_pads{0};      // Bit per game pad that dropped out, for the poll thread.
+
+void Broadcast(rex::kernel::XNotificationID id, u32 data) {
+  if (auto* broadcaster = g_broadcaster.load()) {
+    broadcaster->BroadcastNotification(id, data);
+  }
+}
+
 class ControllerSetup {
  public:
-  explicit ControllerSetup(IInputSystem& input) : input_(input) {
+  ControllerSetup(IInputSystem& input, std::filesystem::path profiles_file)
+      : input_(input), profiles_(std::move(profiles_file)) {
+    profiles_.Load();
     // A button held when the setup starts, such as the one that started the program, does not
     // count as a press.
     for (u32 user = 0; user < kMaxUsers; ++user) {
@@ -55,10 +87,12 @@ class ControllerSetup {
     thread_ = std::jthread([this](std::stop_token stop) { Run(stop); });
   }
 
-  // Draws a picker for each controller that has one open. UI thread. Never calls the input
-  // system.
+  // Draws the open windows. UI thread. Never calls the input system.
   void Draw(ImGuiIO& io) {
     std::lock_guard lock(mutex_);
+    if (sign_in_ == SignInStage::kOpen && signer_) {
+      DrawSignIn(io, *signer_);
+    }
     for (u32 user = 0; user < kMaxUsers; ++user) {
       if (slots_[user].stage == Stage::kPicking) {
         DrawPicker(io, user);
@@ -74,11 +108,17 @@ class ControllerSetup {
     kReady,      // The game sees it.
   };
 
+  enum class SignInStage {
+    kClosed,
+    kOpen,
+    kClosing,  // Done. The game reads buttons again once every button is up.
+  };
+
   struct Slot {
     Stage stage = Stage::kWaiting;
-    u16 held = 0;                           // Buttons down at the last poll.
-    u8 driver_subtype = kSubtypeGamepad;    // What the input driver reports.
-    size_t highlighted = 0;                 // Index into ControllerTypes().
+    u16 held = 0;                         // Buttons down at the last poll.
+    u8 driver_subtype = kSubtypeGamepad;  // What the input driver reports.
+    size_t highlighted = 0;               // Index into ControllerTypes().
     size_t picked = 0;
   };
 
@@ -106,8 +146,26 @@ class ControllerSetup {
       }
       {
         std::lock_guard lock(mutex_);
+        if (const u32 drops = g_drop_out_pads.exchange(0)) {
+          for (u32 pad = 0; pad < kMaxUsers; ++pad) {
+            if (drops & (1u << pad)) {
+              DropOut(pad);
+            }
+          }
+        }
+        if (g_sign_in_requested.exchange(false) && sign_in_ != SignInStage::kOpen) {
+          BeginSignIn();
+        }
         for (u32 user = 0; user < kMaxUsers; ++user) {
           Update(user, readings[user]);
+        }
+        if (sign_in_ == SignInStage::kClosing) {
+          const bool all_up = std::all_of(readings.begin(), readings.end(),
+                                          [](const Reading& r) { return r.buttons == 0; });
+          if (all_up) {
+            sign_in_ = SignInStage::kClosed;
+            g_input_paused.store(false);
+          }
         }
       }
       std::this_thread::sleep_for(8ms);
@@ -123,6 +181,7 @@ class ControllerSetup {
         REXLOG_INFO("controllers: the controller on slot {} is gone", user + 1);
         slot.stage = Stage::kWaiting;
         SetSlotReady(user, false);
+        ReleasePad(user);
       }
       slot.held = 0;
       return;
@@ -134,6 +193,12 @@ class ControllerSetup {
     switch (slot.stage) {
       case Stage::kWaiting:
         if (pressed & kPadA) {
+          // The controllers become players in the order they press A.
+          if (!AssignPad(user)) {
+            REXLOG_WARN("controllers: slot {} pressed A, but four players are already in",
+                        user + 1);
+            break;
+          }
           slot.stage = Stage::kPicking;
           slot.highlighted = FirstAllowed(user);
           REXLOG_INFO("controllers: slot {} pressed A, asking what it is", user + 1);
@@ -142,6 +207,7 @@ class ControllerSetup {
       case Stage::kPicking:
         if (pressed & kPadB) {
           slot.stage = Stage::kWaiting;
+          ReleasePad(user);
         } else if (pressed & kPadA) {
           Pick(user, slot.highlighted);
         } else if (pressed & (kPadDPadDown | kPadDPadRight)) {
@@ -157,12 +223,224 @@ class ControllerSetup {
         }
         break;
       case Stage::kReady:
+        if (sign_in_ != SignInStage::kOpen) {
+          // The player who pressed the game's sign-in button is the last one to press a button.
+          if (pressed) {
+            last_pressed_ = user;
+          }
+        } else if (signer_ == user) {
+          if (pressed & (kPadA | kPadStart)) {
+            FinishSignIn(true);
+          } else if (pressed & kPadB) {
+            FinishSignIn(false);
+          } else if (pressed & (kPadDPadDown | kPadDPadRight)) {
+            MoveChoice(+1);
+          } else if (pressed & (kPadDPadUp | kPadDPadLeft)) {
+            MoveChoice(-1);
+          }
+        }
         break;
     }
   }
 
+  // The player on a game pad dropped out in the game's menu: sign them out and disconnect their
+  // controller. The buttons it holds stay held, so the A that chose "Drop out" does not open the
+  // type picker at once. Runs with mutex_ held.
+  void DropOut(u32 pad) {
+    if (GetSignIn(pad)) {
+      SignIns sign_ins;
+      for (u32 other = 0; other < kMaxUsers; ++other) {
+        sign_ins[other] = other == pad ? std::nullopt : GetSignIn(other);
+      }
+      SetSignIns(sign_ins);
+      Broadcast(kXnSysSigninChanged, SignInMask());
+    }
+    if (const auto user = PadSlot(pad)) {
+      slots_[*user].stage = Stage::kWaiting;
+      SetSlotReady(*user, false);
+      ReleasePad(*user);
+      if (last_pressed_ == user) {
+        last_pressed_.reset();
+      }
+    }
+    REXLOG_INFO("controllers: player {} dropped out, signed out and disconnected", pad + 1);
+  }
+
+  // --- Sign-in. Every function here runs with mutex_ held. ---
+  //
+  // The window shows for one player, the one who pressed the sign-in button. Its list is "Not
+  // signed in", then the profiles: position 0 is "Not signed in" and position i + 1 is profile i.
+
+  // The player of the controller that pressed the sign-in button: the last set up controller to
+  // press a button, or the first player when that one is gone.
+  std::optional<u32> FindSigner() const {
+    if (last_pressed_ && slots_[*last_pressed_].stage == Stage::kReady &&
+        SlotPad(*last_pressed_)) {
+      return last_pressed_;
+    }
+    for (u32 pad = 0; pad < kMaxUsers; ++pad) {
+      const auto user = PadSlot(pad);
+      if (user && slots_[*user].stage == Stage::kReady) {
+        return user;
+      }
+    }
+    return std::nullopt;
+  }
+
+  void BeginSignIn() {
+    message_.clear();
+    signer_ = FindSigner();
+    const auto pad = signer_ ? SlotPad(*signer_) : std::nullopt;
+    if (!pad) {
+      // Nobody to sign in. Close at once, so the game is not left waiting.
+      REXLOG_WARN("profiles: the game asks to sign in, but no controller is set up");
+      sign_in_ = SignInStage::kOpen;
+      FinishSignIn(false);
+      return;
+    }
+    sign_in_ = SignInStage::kOpen;
+    // Start on the profile signed in on this player now.
+    choice_ = 0;
+    if (const auto current = GetSignIn(*pad)) {
+      const auto& list = profiles_.List();
+      for (size_t i = 0; i < list.size(); ++i) {
+        if (list[i].xuid == current->xuid) {
+          choice_ = i + 1;
+        }
+      }
+    }
+    REXLOG_INFO("profiles: player {} is signing in", *pad + 1);
+  }
+
+  // Closes the window. With apply, signs the chosen profile in on the player, otherwise nothing
+  // changes. The game hears XN_SYS_SIGNINCHANGED either way, as from the console's own screen.
+  void FinishSignIn(bool apply) {
+    const auto pad = signer_ ? SlotPad(*signer_) : std::nullopt;
+    if (apply && pad && Allowed(choice_)) {
+      SignIns sign_ins;
+      for (u32 other = 0; other < kMaxUsers; ++other) {
+        sign_ins[other] = GetSignIn(other);
+      }
+      sign_ins[*pad] = choice_ ? std::optional<Profile>(profiles_.List()[choice_ - 1])
+                               : std::nullopt;
+      SetSignIns(sign_ins);
+    }
+    sign_in_ = SignInStage::kClosing;
+    signer_.reset();
+    Broadcast(kXnSysSigninChanged, SignInMask());
+    Broadcast(kXnSysUi, 0);
+  }
+
+  // The player another profile is signed in on, so it cannot be picked here, or nothing.
+  std::optional<u32> TakenBy(size_t position) const {
+    if (position == 0 || position > profiles_.List().size()) {
+      return std::nullopt;
+    }
+    const u64 xuid = profiles_.List()[position - 1].xuid;
+    const auto own = signer_ ? SlotPad(*signer_) : std::nullopt;
+    for (u32 pad = 0; pad < kMaxUsers; ++pad) {
+      const auto profile = GetSignIn(pad);
+      if (pad != own && profile && profile->xuid == xuid) {
+        return pad;
+      }
+    }
+    return std::nullopt;
+  }
+
+  bool Allowed(size_t position) const {
+    return position <= profiles_.List().size() && !TakenBy(position);
+  }
+
+  void MoveChoice(int step) {
+    const size_t count = profiles_.List().size() + 1;
+    size_t position = choice_;
+    for (size_t tries = 0; tries < count; ++tries) {
+      position = (position + count + step) % count;
+      if (Allowed(position)) {
+        choice_ = position;
+        return;
+      }
+    }
+  }
+
+  void DrawSignIn(ImGuiIO& io, u32 user) {
+    const u32 pad = SlotPad(user).value_or(user);
+    PlaceCentered(io);
+    constexpr ImGuiWindowFlags kFlags =
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav;
+    const std::string title = std::format("Player {} sign in###rb3dx_sign_in", pad + 1);
+    if (ImGui::Begin(title.c_str(), nullptr, kFlags)) {
+      ImGui::TextWrapped("Which profile is this?");
+      ImGui::Spacing();
+      const auto& list = profiles_.List();
+      for (size_t position = 0; position <= list.size(); ++position) {
+        ImGui::PushID(static_cast<int>(position));
+        const char* name = position ? list[position - 1].name.c_str() : "Not signed in";
+        const auto taken = TakenBy(position);
+        ImGui::BeginDisabled(taken.has_value());
+        if (ImGui::Selectable(name, choice_ == position)) {
+          choice_ = position;
+          FinishSignIn(true);
+        }
+        ImGui::EndDisabled();
+        if (taken) {
+          ImGui::Indent();
+          ImGui::TextDisabled("(player %u)", *taken + 1);
+          ImGui::Unindent();
+        }
+        ImGui::PopID();
+        if (sign_in_ != SignInStage::kOpen) {
+          break;  // A click closed the window.
+        }
+      }
+      if (sign_in_ == SignInStage::kOpen) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        DrawNewProfile();
+        ImGui::Separator();
+        ImGui::TextWrapped("Up/down or strum to choose, A (green) to confirm, B (red) to cancel.");
+      }
+    }
+    ImGui::End();
+  }
+
+  void DrawNewProfile() {
+    ImGui::SetNextItemWidth(-90.0f);
+    const bool enter = ImGui::InputTextWithHint("##new", "New profile name", new_name_,
+                                                sizeof(new_name_),
+                                                ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::SameLine();
+    if (ImGui::Button("Add", ImVec2(-1.0f, 0.0f)) || enter) {
+      const std::string error = profiles_.CheckName(new_name_);
+      if (error.empty()) {
+        if (const auto index = profiles_.Create(new_name_)) {
+          choice_ = *index + 1;  // Highlight the new profile.
+        }
+        new_name_[0] = '\0';
+        message_.clear();
+      } else {
+        message_ = error;
+      }
+    }
+    if (!message_.empty()) {
+      ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "%s", message_.c_str());
+    }
+  }
+
+  // Puts the next window in the middle of the screen. The type picker and the sign-in window
+  // both show there.
+  static void PlaceCentered(ImGuiIO& io) {
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(std::min(360.0f, io.DisplaySize.x - 24.0f), 0.0f),
+                             ImGuiCond_Always);
+  }
+
+  // --- The type picker. Every function here runs with mutex_ held. ---
+
   // The subtype the game would see on a slot with a type: the type's, or for Automatic what the
-  // input driver reports. Runs with mutex_ held.
+  // input driver reports.
   u8 SubtypeFor(u32 user, size_t type_index) const {
     const auto types = ControllerTypes();
     if (type_index && type_index < types.size()) {
@@ -173,7 +451,6 @@ class ControllerSetup {
 
   // Why a type cannot be picked on a slot, or empty when it can. The game takes one gamepad and
   // one drum kit at most, so another controller already set up as one of those blocks it.
-  // Runs with mutex_ held.
   std::string Blocked(u32 user, size_t type_index) const {
     const u8 subtype = SubtypeFor(user, type_index);
     if (subtype != kSubtypeGamepad && subtype != kSubtypeDrums) {
@@ -185,7 +462,7 @@ class ControllerSetup {
         continue;
       }
       if (SubtypeFor(other, slots_[other].picked) == subtype) {
-        return std::format("controller {} is already {}", other + 1,
+        return std::format("player {} is already {}", SlotPad(other).value_or(other) + 1,
                            subtype == kSubtypeDrums ? "the drums" : "the gamepad");
       }
     }
@@ -229,20 +506,15 @@ class ControllerSetup {
     return ControllerTypes()[type_index].name;
   }
 
-  // Runs with mutex_ held.
   void DrawPicker(ImGuiIO& io, u32 user) {
-    // One window per controller, side by side in the order of the slots.
-    const float x = io.DisplaySize.x * (static_cast<float>(user) + 0.5f) / kMaxUsers;
-    ImGui::SetNextWindowPos(ImVec2(x, io.DisplaySize.y * 0.5f), ImGuiCond_Always,
-                            ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(std::min(320.0f, io.DisplaySize.x / kMaxUsers - 12.0f), 0.0f),
-                             ImGuiCond_Always);
+    PlaceCentered(io);
     // NoNav, so the d-pad moves only this picker's highlight.
     constexpr ImGuiWindowFlags kFlags =
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav |
         ImGuiWindowFlags_NoFocusOnAppearing;
-    const std::string title = std::format("Controller {}###controller_setup_{}", user + 1, user);
+    const std::string title = std::format("Player {}###controller_setup_{}",
+                                          SlotPad(user).value_or(user) + 1, user);
     if (ImGui::Begin(title.c_str(), nullptr, kFlags)) {
       ImGui::TextWrapped("What kind of controller is this?");
       ImGui::Spacing();
@@ -275,14 +547,22 @@ class ControllerSetup {
 
   IInputSystem& input_;
   std::mutex mutex_;
+  ProfileStore profiles_;
   std::array<Slot, kMaxUsers> slots_{};
+  SignInStage sign_in_ = SignInStage::kClosed;
+  std::optional<u32> last_pressed_;  // The set up controller slot that last pressed a button.
+  std::optional<u32> signer_;        // The controller slot signing in while the window is open.
+  size_t choice_ = 0;                // The highlighted position in the sign-in list.
+  char new_name_[kMaxNameLength + 1] = {};
+  std::string message_;
   std::jthread thread_;  // Last, so it stops before the state it uses goes away.
 };
 
 // The dialog the UI system draws. It owns the setup, so the poll thread stops with it.
 class ControllerSetupOverlay final : public rex::ui::DialogBase {
  public:
-  explicit ControllerSetupOverlay(IInputSystem& input) : setup_(input) {}
+  ControllerSetupOverlay(IInputSystem& input, std::filesystem::path profiles_file)
+      : setup_(input, std::move(profiles_file)) {}
 
   bool Draw(ImGuiIO& io) override {
     setup_.Draw(io);
@@ -295,7 +575,8 @@ class ControllerSetupOverlay final : public rex::ui::DialogBase {
 
 }  // namespace
 
-void StartControllerSetup() {
+void StartControllerSetup(rex::kernel::TitleRuntime& title) {
+  g_broadcaster.store(&title.GetNotificationBroadcaster());
   rex::ui::IUISystem* ui = REX_UI();
   IInputSystem* input = REX_INPUT();
   if (!ui || !input) {
@@ -306,8 +587,37 @@ void StartControllerSetup() {
     }
     return;
   }
-  ui->PostTask([ui, input] { ui->AddDialog(std::make_unique<ControllerSetupOverlay>(*input)); });
+  std::filesystem::path profiles_file = REX_PATHS().user_root.Get() / "profiles.txt";
+  ui->PostTask([ui, input, profiles_file] {
+    ui->AddDialog(std::make_unique<ControllerSetupOverlay>(*input, profiles_file));
+  });
   REXLOG_INFO("controllers: press A on a controller to set it up");
+}
+
+void OpenSignIn(u32 panes, u32 flags) {
+  REXLOG_INFO("profiles: the game asks to sign in (panes {}, flags {:#x})", panes, flags);
+  if (g_input_paused.exchange(true)) {
+    return;  // Already open.
+  }
+  Broadcast(kXnSysUi, 1);
+  g_sign_in_requested.store(true);
+}
+
+bool IsGameInputPaused() { return g_input_paused.load(); }
+
+void NotePadPress(u32 pad) {
+  if (pad < kMaxUsers) {
+    g_last_pressed_pad.store(static_cast<int>(pad));
+  }
+}
+
+void DropOutLastPad() {
+  const int pad = g_last_pressed_pad.exchange(-1);
+  if (pad < 0) {
+    REXLOG_WARN("controllers: a player dropped out, but no pad pressed a button");
+    return;
+  }
+  g_drop_out_pads.fetch_or(1u << pad);
 }
 
 }  // namespace rb3dx
