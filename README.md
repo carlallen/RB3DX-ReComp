@@ -54,21 +54,7 @@ Needs Visual Studio 2026 with the C++ workload and Clang 22 or newer. Run these 
 
 ## RB3Enhanced
 
-[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. When `RB3Enhanced.dll` is next to `default.xex` in `game_files/`, the build recompiles it along with the game. Without it, the build leaves the mod out. After you add, replace or remove the file, run both commands of the build step again. `RB3ELoader.xex` is not needed. The mod reads its settings from `game_files/rb3.ini` and loose files from `game_files/rb3/`. Its defaults are in the mod's source, in `assets/xbox_default_rb3.ini`. With `EnableHTTPServer` on, the mod serves a page at http://localhost:21070/ to browse and pick songs, which needs `assets/rb3e_index.html` from the mod's source in `game_files/`.
-
-`src/rb3e.h` explains how the mod's patches reach the recompiled game. It needs `--runtime.writable_code_segments=true`, which `run_game.bat` passes. Start the game with `run_game.bat`, the executable alone lacks the settings it needs.
-
-The hooks fit one build of the mod, now commit `c486878` of [carlallen/RB3Enhanced](https://github.com/carlallen/RB3Enhanced), the `NoDebug` file. For another build:
-
-1. Replace `game_files/RB3Enhanced.dll`, and check out the mod's source at the commit it was built from.
-2. Write the hooks again. `rb3dx_manifest.toml` has to include the mod, so run the `cmake --preset` command from Setup first:
-
-   ```powershell
-   rexglue\win-amd64\bin\rexglue.exe -f codegen rb3dx_manifest.toml
-   perl tools/rb3e_gen.pl <path to the mod's source>
-   ```
-
-3. Build as above.
+[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. To use it, install it like normal into `game_files/`, then run both commands of the build step again.
 
 Not connected: the mod's sign-in patches for online play, because `src/xam_users.cpp` answers those questions for the profiles here. Online play is untested. Keep `EnableGoCentral`, `EnableLiveless`, `EnableNATPMP` and `EnableUPnP` off in `rb3.ini`.
 
