@@ -13,7 +13,7 @@
 // - The others call the SDK's own export, which the SDK's kernel library still exports by name, after
 //   changing what the SDK would get wrong for a signed out user, or for users 1 to 3.
 // - The save exports run with the SDK profile's XUID set to the calling user's profile. The SDK
-//   keeps saves in user/<XUID>/, so each profile gets its own folder. The XUID is changed under a
+//   keeps saves in saves/<XUID>/, so each profile gets its own folder. The XUID is changed under a
 //   lock and put back before the export returns. An export that completes later (overlapped) has
 //   already taken the XUID by then.
 // - The input exports hide a controller from the game until its player has picked what kind of

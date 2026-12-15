@@ -96,6 +96,10 @@ Run the commands in an **x64 Developer PowerShell**.
 
 Put CON and LIVE files in `dlc/` and start the game again. See [dlc/README.md](dlc/README.md).
 
+## Saves
+
+Saves and profiles are in `saves/`. See [saves/README.md](saves/README.md) to back them up, or to keep the saves of an older version.
+
 ## RB3Enhanced
 
 [RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is optional. To use it, install it like normal into `game_files/`, then repeat the build step. See [game_files/README.md](game_files/README.md#rb3enhanced-optional) for the files.

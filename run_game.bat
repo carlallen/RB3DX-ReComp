@@ -12,4 +12,6 @@ rem   "full" waits for each copy. "fast" copies a frame late, which flashes soli
 rem   between the shots of the song intro.
 rem game_writable: Deluxe saves its settings as dx_*.dta files in the game folder.
 rem writable_code_segments: the RB3Enhanced mod patches the game's code in memory, see src\rb3e.h.
-start "" "%GAME%" --title.game_root=game_files --title.game_writable=true --runtime.writable_code_segments=true --gpu.xenos.readback_resolve=full
+rem user_root: saves and profiles go in saves\ in the project folder.
+rem cache_root: the shader cache stays next to the game. It would be in saves\ otherwise.
+start "" "%GAME%" --title.game_root=game_files --title.game_writable=true --runtime.writable_code_segments=true --gpu.xenos.readback_resolve=full --app.user_root=saves "--app.cache_root={app.root}/cache"

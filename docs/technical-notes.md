@@ -13,6 +13,7 @@
 | `generated/` | Recompiled C++ (build output, never edit) |
 | `rb3e_dll/` | Hooks built into the recompiled RB3Enhanced.dll |
 | `rexglue/` | The SDK (not committed) |
+| `saves/` | Your saves and profiles (not committed, see [saves/README.md](../saves/README.md)) |
 | `settings/` | Runtime settings |
 | `src/` | Our code: the app, hooks and game fixes |
 | `tools/` | Helper scripts |
@@ -24,6 +25,8 @@
 It also passes `--title.game_writable=true`, because Deluxe saves its settings as `dx_*.dta` files in the game folder. Without it, the SDK opens `game_files` read-only and Deluxe reports that it could not save its settings.
 
 `--runtime.writable_code_segments=true` is for RB3Enhanced, which patches the game's code in memory.
+
+`--app.user_root=saves` keeps the saves in the project folder, so they survive deleting `out/`. `--app.cache_root` keeps the shader cache out of it.
 
 ## Game fixes
 

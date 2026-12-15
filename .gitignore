@@ -6,6 +6,10 @@ game_files/*
 dlc/*
 !dlc/README.md
 
+# Saves and profiles
+saves/*
+!saves/README.md
+
 # SDK, fetched by cmake/fetch-rexglue-sdk.cmake
 rexglue/*
 !rexglue/README.md
