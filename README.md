@@ -56,7 +56,7 @@ Needs Visual Studio 2026 with the C++ workload and Clang 22 or newer. Run these 
 
 ## RB3Enhanced
 
-[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is recompiled along with the game, so the build needs `RB3Enhanced.dll` next to `default.xex` in `game_files/`. `RB3ELoader.xex` is not needed. The mod reads its settings from `game_files/rb3.ini` and loose files from `game_files/rb3/`. Its defaults are in the mod's source, in `assets/xbox_default_rb3.ini`.
+[RB3Enhanced](https://github.com/RBEnhanced/RB3Enhanced) is recompiled along with the game, so the build needs `RB3Enhanced.dll` next to `default.xex` in `game_files/`. `RB3ELoader.xex` is not needed. The mod reads its settings from `game_files/rb3.ini` and loose files from `game_files/rb3/`. Its defaults are in the mod's source, in `assets/xbox_default_rb3.ini`. With `EnableHTTPServer` on, the mod serves a page at http://localhost:21070/ to browse and pick songs, which needs `assets/rb3e_index.html` from the mod's source in `game_files/`.
 
 `src/rb3e.h` explains how the mod's patches reach the recompiled game. It needs `--runtime.writable_code_segments=true`, which `run_game.bat` passes. Start the game with `run_game.bat`, the executable alone lacks the settings it needs.
 
