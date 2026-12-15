@@ -1,0 +1,10 @@
+# Functions that codegen does not find or size correctly by itself.
+#
+#   0x82001234 = {}                  start only, codegen finds the end
+#   0x82001234 = { size = 0x240 }    start and size in bytes
+#
+# The code at 0x82516324 does not belong here. It jumps back into the middle of
+# sub_8275D670, which codegen cannot join, even with "parent". That function is
+# replaced in src/rb3dx_hooks.cpp.
+
+[functions]

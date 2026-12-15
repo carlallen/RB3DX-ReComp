@@ -1,0 +1,14 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+set "GAME=out\build\win-amd64\Release\rb3dx.exe"
+if not exist "%GAME%" (
+  echo The game has not been built yet. See README.md.
+  pause
+  exit /b 1
+)
+rem readback_resolve: the game reads back textures it draws on the GPU, such as the band members'.
+rem   "full" waits for each copy. "fast" copies a frame late, which flashes solid blue frames
+rem   between the shots of the song intro.
+rem game_writable: Deluxe saves its settings as dx_*.dta files in the game folder.
+start "" "%GAME%" --title.game_root=game_files --title.game_writable=true --gpu.xenos.readback_resolve=full

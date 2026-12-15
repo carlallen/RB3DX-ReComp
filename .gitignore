@@ -1,0 +1,24 @@
+# Game files. Never commit these.
+game_files/*
+!game_files/README.md
+
+# Song packs and other downloadable content
+dlc/*
+!dlc/README.md
+
+# SDK, fetched by cmake/fetch-rexglue-sdk.cmake
+rexglue/*
+!rexglue/README.md
+
+# Codegen and build output
+generated/
+out/
+
+# Logs, archives and editor state
+*.log
+*.zip
+*.7z
+*.iso
+.vs/
+.vscode/
+__pycache__/

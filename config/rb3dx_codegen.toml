@@ -1,0 +1,5 @@
+# Codegen flags and analysis settings.
+#
+# Everything is at the SDK default. The register flags make the code faster but
+# can break functions that rely on a caller's registers, so turn them on one at
+# a time, after the game runs.

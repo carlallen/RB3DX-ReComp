@@ -1,0 +1,6 @@
+# Names for the functions that src/ hooks or calls, so the code reads by intent.
+# Keep the address in the name, so a function is easy to find again.
+#
+#   0x82001234 = { name = "rb3_presentFrame_82001234" }
+
+[functions]
