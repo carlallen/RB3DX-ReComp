@@ -28,9 +28,15 @@ It also passes `--title.game_writable=true`, because Deluxe saves its settings a
 
 `--app.user_root=saves` keeps the saves in the project folder, so they survive deleting `out/`. `--app.cache_root` keeps the shader cache out of it.
 
-`--hid.sdl.mappings_file` names `config/gamecontrollerdb.txt`, the button layouts of controllers that SDL does not know, such as Santroller instruments with XInput turned off. SDL ignores a controller without a layout, and the log says it "has no gamepad mapping". The path is a full one because the SDK starts relative ones at the game's `.exe`.
+`--hid.sdl.mappings_file` names `config/gamecontrollerdb.txt`, the button layouts of controllers that SDL does not know, such as Santroller instruments with XInput turned off. Linux has two lines for them, because the kernel numbers the buttons differently for HID devices and for Xbox 360 controllers. SDL ignores a controller without a layout, and the log says it "has no gamepad mapping". The path is a full one because the SDK starts relative ones at the game's `.exe`.
 
 SDL calls such an instrument a gamepad, so `src/instrument_detect.cpp` asks Santroller controllers for their type when they connect. The controller window then shows it, as in "Automatic (Drums)".
+
+On Linux it reads the type from the USB descriptors. A Santroller controller that acts as an Xbox 360 controller always has it there, and one that acts as a HID device has since 10.8.53. Older firmware in HID mode has to be asked through `/dev/hidraw*`, which only root can open by default. Update the firmware, pick the type by hand, or add a udev rule such as `/etc/udev/rules.d/70-santroller.rules`:
+
+```
+KERNEL=="hidraw*", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="2883", TAG+="uaccess"
+```
 
 ## Game fixes
 

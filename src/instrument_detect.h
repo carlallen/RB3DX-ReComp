@@ -2,8 +2,10 @@
 //
 // Corrects the device subtype in a controller's capabilities.
 //
-// The SDK takes the subtype from SDL, and SDL calls every instrument without XInput a gamepad. Santroller (github.com/sanjay900/Santroller) firmware answers when asked: output report
-// 0x10 makes it send input report 0x10, whose first byte is its SubType (proto/enums.proto).
+// The SDK takes the subtype from SDL, and SDL calls every instrument without XInput a gamepad.
+// Santroller (github.com/sanjay900/Santroller) firmware answers when asked: output report 0x10
+// makes it send input report 0x10, whose first byte is its SubType (proto/enums.proto). On Linux
+// the type is read from the USB descriptors when they have it, which needs no extra permissions.
 
 #pragma once
 

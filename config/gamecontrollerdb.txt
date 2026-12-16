@@ -5,3 +5,8 @@
 # Xbox 360 instrument. The vertical axes are flipped (~) because Xbox 360 axes are positive up and
 # SDL's are positive down: on drums they carry the yellow and green velocities.
 03000000091200008328000000000000,Santroller Instrument,a:b3,b:b2,x:b1,y:b0,back:b10,start:b11,guide:b5,leftshoulder:b7,rightshoulder:b6,leftstick:b9,rightstick:b8,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,leftx:a0,lefty:a1~,rightx:a3,righty:a4~,lefttrigger:a2,righttrigger:a5,platform:Windows,
+# On Linux as HID devices. Linux numbers the buttons in another order.
+03000000091200008328000000000000,Santroller Instrument,a:b0,b:b1,x:b3,y:b4,back:b7,start:b8,guide:b9,leftshoulder:b5,rightshoulder:b6,leftstick:b10,rightstick:b11,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,leftx:a0,lefty:a1~,rightx:a3,righty:a4~,lefttrigger:a2,righttrigger:a5,platform:Linux,
+# On Linux as Xbox 360 controllers. The xpad driver has no button 2 and flips the axes itself. The crc
+# is that of the name it gives them, "Generic X-Box pad".
+03000000091200008328000000000000,Santroller Instrument,crc:6586,a:b0,b:b1,x:b2,y:b3,back:b6,start:b7,guide:b8,leftshoulder:b4,rightshoulder:b5,leftstick:b9,rightstick:b10,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,leftx:a0,lefty:a1,rightx:a3,righty:a4,lefttrigger:a2,righttrigger:a5,platform:Linux,
