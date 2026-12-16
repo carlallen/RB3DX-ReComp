@@ -13,4 +13,5 @@ fi
 # run_game.bat explains these options. Keep the two files the same.
 exec "$game" --title.game_root=game_files --title.game_writable=true \
   --runtime.writable_code_segments=true --gpu.xenos.readback_resolve=full \
-  --app.user_root=saves "--app.cache_root={app.root}/cache" "$@"
+  --app.user_root=saves "--app.cache_root={app.root}/cache" \
+  "--hid.sdl.mappings_file=$PWD/config/gamecontrollerdb.txt" "$@"

@@ -55,6 +55,7 @@
 
 #include "controller_types.h"
 #include "game_dialog.h"
+#include "instrument_detect.h"
 #include "profile_menu.h"
 #include "profiles.h"
 
@@ -151,7 +152,8 @@ class ControllerSetup {
   struct Slot {
     Stage stage = Stage::kWaiting;
     u16 held = 0;                         // Buttons down at the last poll.
-    u8 driver_subtype = kSubtypeGamepad;  // What the input driver reports.
+    u8 subtype = kSubtypeGamepad;         // From its capabilities, corrected by AskSubtype.
+    bool corrected = false;               // The input driver reports another subtype.
     size_t highlighted = 0;               // Index into ControllerTypes().
     size_t picked = 0;
   };
@@ -161,22 +163,48 @@ class ControllerSetup {
     bool present = false;
     u16 buttons = 0;
     u8 subtype = kSubtypeGamepad;
+    bool corrected = false;
+  };
+
+  // The answer of AskSubtype for the controller on a slot. Poll thread only.
+  struct Detection {
+    int tries = 0;
+    std::optional<u8> subtype;
   };
 
   void Run(std::stop_token stop) {
     using namespace std::chrono_literals;
+    // SDL can list a new controller a moment after the SDK does.
+    constexpr int kMaxTries = 60;
+    std::array<Detection, kMaxUsers> detections;
     while (!stop.stop_requested()) {
       std::array<Reading, kMaxUsers> readings;
       for (u32 user = 0; user < kMaxUsers; ++user) {
         Reading& r = readings[user];
         r.present = HasController(input_, user);
+        Detection& detection = detections[user];
         if (!r.present) {
+          detection = {};
           continue;
         }
         const auto state = input_.GetState(user);
         r.buttons = state ? state->state.buttons : 0;
         const auto caps = input_.GetCapabilities(user);
         r.subtype = caps ? caps->subtype : kSubtypeGamepad;
+        if (!detection.subtype && detection.tries < kMaxTries) {
+          ++detection.tries;
+          detection.subtype = AskSubtype(user);
+          if (detection.subtype && caps) {
+            REXLOG_INFO("controllers: slot {} capabilities: subtype {:#04x}, flags {:#06x}, "
+                        "buttons {:#06x}",
+                        user + 1, caps->subtype, caps->flags, caps->supported.buttons);
+          }
+        }
+        const u8 answer = detection.subtype.value_or(0);
+        if (answer && answer != r.subtype) {
+          r.subtype = answer;
+          r.corrected = true;
+        }
       }
       {
         std::lock_guard lock(mutex_);
@@ -220,7 +248,8 @@ class ControllerSetup {
       slot.held = 0;
       return;
     }
-    slot.driver_subtype = reading.subtype;
+    slot.subtype = reading.subtype;
+    slot.corrected = reading.corrected;
     const u16 pressed = reading.buttons & ~slot.held;
     slot.held = reading.buttons;
 
@@ -253,7 +282,11 @@ class ControllerSetup {
       case Stage::kReleasing:
         if (reading.buttons == 0) {
           slot.stage = Stage::kReady;
-          SetSlotReady(user, true, static_cast<u8>(slot.picked));
+          // Automatic keeps the driver's capabilities, unless their subtype is wrong.
+          SetSlotReady(user, true,
+                       slot.picked      ? static_cast<u8>(slot.picked)
+                       : slot.corrected ? TypeOfSubtype(slot.subtype)
+                                        : u8{0});
         }
         break;
       case Stage::kReady:
@@ -502,14 +535,14 @@ class ControllerSetup {
 
   // --- The type picker. Every function here runs with mutex_ held. ---
 
-  // The subtype the game would see on a slot with a type: the type's, or for Automatic what the
-  // input driver reports.
+  // The subtype the game would see on a slot with a type: the type's, or for Automatic the one in
+  // its capabilities.
   u8 SubtypeFor(u32 user, size_t type_index) const {
     const auto types = ControllerTypes();
     if (type_index && type_index < types.size()) {
       return types[type_index].subtype;
     }
-    return slots_[user].driver_subtype;
+    return slots_[user].subtype;
   }
 
   // Why a type cannot be picked on a slot, or empty when it can. The game takes one gamepad and
@@ -564,7 +597,7 @@ class ControllerSetup {
 
   std::string Label(u32 user, size_t type_index) const {
     if (type_index == 0) {
-      return std::format("Automatic ({})", SubtypeName(slots_[user].driver_subtype));
+      return std::format("Automatic ({})", SubtypeName(SubtypeFor(user, 0)));
     }
     return ControllerTypes()[type_index].name;
   }

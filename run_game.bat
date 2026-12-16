@@ -14,4 +14,6 @@ rem game_writable: Deluxe saves its settings as dx_*.dta files in the game folde
 rem writable_code_segments: the RB3Enhanced mod patches the game's code in memory, see src\rb3e.h.
 rem user_root: saves and profiles go in saves\ in the project folder.
 rem cache_root: the shader cache stays next to the game. It would be in saves\ otherwise.
-start "" "%GAME%" --title.game_root=game_files --title.game_writable=true --runtime.writable_code_segments=true --gpu.xenos.readback_resolve=full --app.user_root=saves "--app.cache_root={app.root}/cache"
+rem mappings_file: button layouts for controllers that SDL does not know. A relative path would start
+rem   at the .exe, so this is a full one.
+start "" "%GAME%" --title.game_root=game_files --title.game_writable=true --runtime.writable_code_segments=true --gpu.xenos.readback_resolve=full --app.user_root=saves "--app.cache_root={app.root}/cache" "--hid.sdl.mappings_file=%CD%\config\gamecontrollerdb.txt"

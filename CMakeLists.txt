@@ -40,6 +40,7 @@ set(RB3DX_HOST_SOURCES
     src/xam_users.cpp
     src/controller_types.cpp
     src/controller_setup.cpp
+    src/instrument_detect.cpp
     src/game_dialog.cpp
     src/xnet_random.cpp
     src/drop_out.cpp
@@ -53,6 +54,8 @@ endif ()
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(rb3dx_common OBJECT ${RB3DX_HOST_SOURCES})
 rexglue_setup_host_library(rb3dx_common)
+# For src/instrument_detect.cpp. It is the SDL3 that the SDK's input driver uses.
+target_link_libraries(rb3dx_common PRIVATE SDL3::SDL3-shared)
 
 if (WIN32)
   add_executable(rb3dx WIN32 src/main.cpp)
@@ -61,7 +64,7 @@ else ()
 endif ()
 
 rexglue_setup_target(rb3dx)
-target_link_libraries(rb3dx PRIVATE rb3dx_common)
+target_link_libraries(rb3dx PRIVATE rb3dx_common SDL3::SDL3-shared)
 
 if (UNIX AND NOT APPLE)
   # The recompiled RB3Enhanced.dll finds this function by name. Export only this one: with

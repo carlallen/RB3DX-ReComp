@@ -28,6 +28,10 @@ It also passes `--title.game_writable=true`, because Deluxe saves its settings a
 
 `--app.user_root=saves` keeps the saves in the project folder, so they survive deleting `out/`. `--app.cache_root` keeps the shader cache out of it.
 
+`--hid.sdl.mappings_file` names `config/gamecontrollerdb.txt`, the button layouts of controllers that SDL does not know, such as Santroller instruments with XInput turned off. SDL ignores a controller without a layout, and the log says it "has no gamepad mapping". The path is a full one because the SDK starts relative ones at the game's `.exe`.
+
+SDL calls such an instrument a gamepad, so `src/instrument_detect.cpp` asks Santroller controllers for their type when they connect. The controller window then shows it, as in "Automatic (Drums)".
+
 ## Game fixes
 
 A startup freeze in the SDK is worked around in `src/rb3dx_hooks.cpp`: when the game resets its GPU command ring, the SDK keeps the old write pointer and can replay the old commands. Before the workaround, 9 of 14 launches froze within about 15 seconds, with `ExecutePacketType0 overflow` errors in the log. With it, 14 of 14 test launches kept drawing frames for 25 seconds.

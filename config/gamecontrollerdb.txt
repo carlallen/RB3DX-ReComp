@@ -1,0 +1,7 @@
+# Button layouts for controllers that SDL does not know, in SDL's GameControllerDB format.
+# run_game.bat and run_game.sh pass this file to the game.
+
+# Santroller instruments with "XInput on Windows" turned off. The reports have the layout of an
+# Xbox 360 instrument. The vertical axes are flipped (~) because Xbox 360 axes are positive up and
+# SDL's are positive down: on drums they carry the yellow and green velocities.
+03000000091200008328000000000000,Santroller Instrument,a:b3,b:b2,x:b1,y:b0,back:b10,start:b11,guide:b5,leftshoulder:b7,rightshoulder:b6,leftstick:b9,rightstick:b8,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,leftx:a0,lefty:a1~,rightx:a3,righty:a4~,lefttrigger:a2,righttrigger:a5,platform:Windows,

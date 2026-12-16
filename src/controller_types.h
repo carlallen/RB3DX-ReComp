@@ -4,10 +4,11 @@
 //
 // The game tells instruments apart by the capabilities XamInputGetCapabilities reports: the
 // device subtype, and for drums the flags and the button mask. The SDK takes the capabilities from
-// the input driver, and the SDL driver guesses the subtype from the controller's name, so an
-// instrument can show up as a plain controller. The player picks a type for each controller when
-// it first presses A (src/controller_setup.cpp), and src/xam_users.cpp writes it into the
-// capabilities the game reads. Until then the game does not see the controller.
+// the input driver, and the SDL driver goes by SDL's joystick type, so an instrument can show up as
+// a plain controller. src/instrument_detect.cpp corrects the subtype of controllers that can say
+// what they are. The player picks a type for each controller when it first presses A
+// (src/controller_setup.cpp), and src/xam_users.cpp writes it into the capabilities the game reads.
+// Until then the game does not see the controller.
 //
 // The values follow Santroller (github.com/sanjay900/Santroller), firmware that makes a
 // controller act as each of these instruments: include/protocols/xinput.hpp for the subtypes and
@@ -29,9 +30,12 @@ class IInputSystem;
 
 namespace rb3dx {
 
-/** XINPUT_DEVSUBTYPE values the setup rules need. */
+/** XINPUT_DEVSUBTYPE values of the types the player can pick. */
 inline constexpr u8 kSubtypeGamepad = 0x01;
+inline constexpr u8 kSubtypeGuitar = 0x06;           // Rock Band guitars.
+inline constexpr u8 kSubtypeGuitarAlternate = 0x07;  // Guitar Hero guitars.
 inline constexpr u8 kSubtypeDrums = 0x08;
+inline constexpr u8 kSubtypeKeys = 0x0F;
 
 /** A type the player can pick. Fields left empty keep what the input driver reports. */
 struct ControllerType {
@@ -41,8 +45,11 @@ struct ControllerType {
   std::optional<u16> buttons = {};
 };
 
-/** The types offered. Index 0 is Automatic, which changes nothing. */
+/** The types offered. Index 0 is Automatic, which keeps the detected type. */
 std::span<const ControllerType> ControllerTypes();
+
+/** The type with a subtype, as an index into ControllerTypes(), or 0 for none. */
+u8 TypeOfSubtype(u8 subtype);
 
 /** The name of a subtype that a driver reports, such as "Rock Band guitar". */
 const char* SubtypeName(u8 subtype);

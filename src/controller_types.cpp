@@ -14,22 +14,18 @@
 namespace rb3dx {
 namespace {
 
-constexpr u8 kGuitar = 0x06;           // Rock Band guitars.
-constexpr u8 kGuitarAlternate = 0x07;  // Guitar Hero guitars.
-constexpr u8 kProKeys = 0x0F;
-
 // Capability flag. Rock Band 2 drum kits set it, Guitar Hero kits do not.
 constexpr u16 kFlagForceFeedback = 0x0001;
 
 const ControllerType kTypes[] = {
     {.name = "Automatic", .subtype = 0},
     {.name = "Gamepad", .subtype = kSubtypeGamepad},
-    {.name = "Rock Band guitar", .subtype = kGuitar, .flags = kFlagForceFeedback},
-    {.name = "Guitar Hero guitar", .subtype = kGuitarAlternate, .flags = kFlagForceFeedback},
+    {.name = "Rock Band guitar", .subtype = kSubtypeGuitar, .flags = kFlagForceFeedback},
+    {.name = "Guitar Hero guitar", .subtype = kSubtypeGuitarAlternate, .flags = kFlagForceFeedback},
     // Rock Band drums. The flag marks a Rock Band 2 kit, and the button mask has the second kick
     // pedal, as the MIDI Pro Adapter reports it.
     {.name = "Drums", .subtype = kSubtypeDrums, .flags = kFlagForceFeedback, .buttons = 0xF7FF},
-    {.name = "Keys", .subtype = kProKeys, .flags = kFlagForceFeedback},
+    {.name = "Keys", .subtype = kSubtypeKeys, .flags = kFlagForceFeedback},
 };
 
 std::array<std::atomic<u8>, kMaxUsers> g_slot_types{};
@@ -90,6 +86,15 @@ std::optional<u32> SlotPad(u32 slot) {
 
 std::span<const ControllerType> ControllerTypes() { return kTypes; }
 
+u8 TypeOfSubtype(u8 subtype) {
+  for (size_t i = 1; i < std::size(kTypes); ++i) {
+    if (kTypes[i].subtype == subtype) {
+      return static_cast<u8>(i);
+    }
+  }
+  return 0;
+}
+
 const char* SubtypeName(u8 subtype) {
   switch (subtype) {
     case kSubtypeGamepad: return "Gamepad";
@@ -97,12 +102,12 @@ const char* SubtypeName(u8 subtype) {
     case 0x03: return "Arcade stick";
     case 0x04: return "Flight stick";
     case 0x05: return "Dance pad";
-    case kGuitar: return "Rock Band guitar";
-    case kGuitarAlternate: return "Guitar Hero guitar";
+    case kSubtypeGuitar: return "Rock Band guitar";
+    case kSubtypeGuitarAlternate: return "Guitar Hero guitar";
     case kSubtypeDrums: return "Drums";
     case 0x09: return "Stage kit";
     case 0x0B: return "Bass guitar";
-    case kProKeys: return "Keys";
+    case kSubtypeKeys: return "Keys";
     case 0x13: return "Arcade pad";
     case 0x17: return "Turntable";
     case 0x19: return "Pro guitar";
